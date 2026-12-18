@@ -51,7 +51,32 @@
   <div id="toast" class="app-toast no-print" role="status" aria-live="polite" hidden></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
 
+  <div class="modal fade no-print" id="qrScannerModal" tabindex="-1" aria-labelledby="qrScannerTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="qrScannerTitle">QR-Code scannen</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <div class="qr-video-wrapper">
+            <video id="qrVideo" class="qr-video" playsinline muted></video>
+            <canvas id="qrCanvas" hidden></canvas>
+            <div class="qr-scan-frame" aria-hidden="true"></div>
+          </div>
+          <p id="qrScannerStatus" class="hint mt-3 mb-3" aria-live="polite">Kamera wird gestartet …</p>
+          <button type="button" id="btnQrScannerCancel" class="btn btn-outline-secondary w-100" data-bs-dismiss="modal">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="vendor/fflate/fflate.js"></script>
+  <script src="vendor/qrcode-generator/qrcode.js"></script>
+  <script src="vendor/jsqr/jsQR.js"></script>
+  <script src="js/qr-view.js"></script>
+  <script src="js/qr-scanner.js"></script>
   <script src="js/berliner.js"></script>
   <script src="js/multiuser.js"></script>
   <script src="js/app.js"></script>

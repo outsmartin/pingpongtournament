@@ -176,6 +176,28 @@ tr.leader td { background-color: var(--win-soft); }
 .standing-pos { width: 3rem; font-weight: 750; }
 .history-round h3 { margin: 1.25rem 0 0.65rem; color: var(--ink); font-size: 1.15rem; font-weight: 700; }
 
+.qr-code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 22rem);
+  min-height: 12rem;
+  margin: 1rem auto;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.qr-code svg { display: block; width: 100%; height: auto; max-width: 20rem; }
+.qr-code.qr-error { min-height: 8rem; color: var(--muted); font-size: 1rem; line-height: 1.5; }
+.text-code-details { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.text-code-details summary { min-height: 2.75rem; padding: 0.65rem 0; color: var(--accent); cursor: pointer; font-weight: 650; }
+.text-code-details[open] summary { margin-bottom: 1rem; }
+.qr-video-wrapper { position: relative; min-height: 16rem; overflow: hidden; background: #111827; border-radius: var(--radius); }
+.qr-video { display: block; width: 100%; min-height: 16rem; max-height: 60vh; object-fit: cover; }
+.qr-scan-frame { position: absolute; inset: 12%; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 1rem; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.18); pointer-events: none; }
+
 .app-toast {
   position: fixed;
   bottom: max(1.5rem, env(safe-area-inset-bottom));
@@ -217,6 +239,8 @@ tr.leader td { background-color: var(--win-soft); }
   .table { font-size: 1rem; }
   .role-actions { align-items: stretch; }
   .role-actions .btn { flex: 1 1 12rem; }
+  .qr-code { width: min(100%, 18rem); padding: 0.75rem; }
+  .qr-video-wrapper, .qr-video { min-height: 14rem; }
   .app-toast { bottom: max(1rem, env(safe-area-inset-bottom)); width: max-content; }
 }
 

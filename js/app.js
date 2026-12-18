@@ -30,6 +30,9 @@
   let guestClient = null;
   let pendingInvite = null;
   let guestAnswerCode = '';
+  let guestAnswerQrCode = '';
+  let qrScanner = null;
+  let qrScanTarget = null;
   let guestConnected = false;
   let guestHasState = false;
   let stateBeforeGuest = null;
@@ -101,6 +104,7 @@
 
   function startHostMode() {
     if (multiuserRole) return;
+    closeQrScanner();
     if (!state.started) {
       toast('Bitte zuerst ein Turnier starten, bevor du es teilst.');
       return;
@@ -133,11 +137,13 @@
 
   function startGuestMode() {
     if (multiuserRole) return;
+    closeQrScanner();
     const api = multiuserApi();
     if (!api) return;
     stateBeforeGuest = state;
     multiuserRole = 'guest';
     guestAnswerCode = '';
+    guestAnswerQrCode = '';
     guestConnected = false;
     guestHasState = false;
     const options = multiuserConfig();
@@ -161,6 +167,7 @@
   }
 
   function leaveMultiuser() {
+    closeQrScanner();
     if (hostClient) {
       hostClient.close();
       hostClient = null;
@@ -175,6 +182,7 @@
     multiuserPeers = { connected: 0, pending: 0 };
     pendingInvite = null;
     guestAnswerCode = '';
+    guestAnswerQrCode = '';
     guestConnected = false;
     guestHasState = false;
     stateBeforeGuest = null;
@@ -196,9 +204,9 @@
     }
   }
 
-  async function acceptInviteAnswer() {
+  async function acceptInviteAnswer(codeOverride) {
     const input = document.getElementById('answerInput');
-    const code = input ? input.value.trim() : '';
+    const code = typeof codeOverride === 'string' ? codeOverride.trim() : input ? input.value.trim() : '';
     if (!hostClient || !pendingInvite || multiuserBusy) return;
     if (!code) {
       toast('Bitte den Antwortcode vom Handy einfügen.');
@@ -225,9 +233,9 @@
     renderMultiuserStatus();
   }
 
-  async function joinGuest() {
+  async function joinGuest(codeOverride) {
     const input = document.getElementById('offerInput');
-    const code = input ? input.value.trim() : '';
+    const code = typeof codeOverride === 'string' ? codeOverride.trim() : input ? input.value.trim() : '';
     if (!guestClient || multiuserBusy) return;
     if (!code) {
       toast('Bitte den Offer-Code vom Host einfügen.');
@@ -235,10 +243,20 @@
     }
     multiuserBusy = true;
     try {
-      guestAnswerCode = await guestClient.join(code);
-      toast('Antwortcode erstellt — jetzt dem Host übertragen.');
+      const result = typeof guestClient.joinWithQr === 'function'
+        ? await guestClient.joinWithQr(code)
+        : await guestClient.join(code);
+      if (typeof result === 'string') {
+        guestAnswerCode = result;
+        guestAnswerQrCode = result;
+      } else {
+        guestAnswerCode = result.code;
+        guestAnswerQrCode = result.qrCode || result.code;
+      }
+      toast('Antwort-QR erstellt — der Host kann ihn jetzt scannen.');
     } catch (error) {
       guestAnswerCode = '';
+      guestAnswerQrCode = '';
       toast(error.message || 'Der Offer-Code konnte nicht verarbeitet werden.');
     } finally {
       multiuserBusy = false;
@@ -268,6 +286,116 @@
     } else {
       toast('Code ist markiert — bitte manuell kopieren.');
     }
+  }
+
+  function mountQr(id, code) {
+    const element = document.getElementById(id);
+    if (!element || !code) return;
+    if (!globalThis.QrView) {
+      element.textContent = 'QR-Anzeige nicht verfügbar. Bitte Textcode verwenden.';
+      if (element.classList) element.classList.add('qr-error');
+      return;
+    }
+    try {
+      globalThis.QrView.render(element, code);
+    } catch (error) {
+      element.textContent = 'QR-Code konnte nicht erstellt werden. Bitte Textcode verwenden.';
+      if (element.classList) element.classList.add('qr-error');
+    }
+  }
+
+  function setQrScannerStatus(message) {
+    const element = document.getElementById('qrScannerStatus');
+    if (element) element.textContent = message;
+  }
+
+  function stopQrScanner() {
+    if (!qrScanner) return;
+    try { qrScanner.stop(); } catch (error) {}
+    qrScanner = null;
+  }
+
+  function closeQrScanner() {
+    stopQrScanner();
+    qrScanTarget = null;
+    const element = document.getElementById('qrScannerModal');
+    if (!element) return;
+    if (globalThis.bootstrap && globalThis.bootstrap.Modal) {
+      globalThis.bootstrap.Modal.getOrCreateInstance(element).hide();
+      return;
+    }
+    if (element.classList) element.classList.remove('show');
+    if (element.style) element.style.display = 'none';
+    if (element.setAttribute) element.setAttribute('aria-hidden', 'true');
+  }
+
+  function openQrScanner(target) {
+    if (multiuserBusy) return;
+    if (target === 'answer' && (!hostClient || !pendingInvite)) {
+      toast('Bitte zuerst einen Offer-QR für das Handy erstellen.');
+      return;
+    }
+    if (target === 'offer' && (!guestClient || guestAnswerCode)) {
+      toast('Der Zuschauer-Modus ist bereits gekoppelt oder verbunden.');
+      return;
+    }
+    stopQrScanner();
+    qrScanTarget = target;
+    const title = document.getElementById('qrScannerTitle');
+    if (title) title.textContent = target === 'offer' ? 'Offer-QR vom Host scannen' : 'Antwort-QR vom Handy scannen';
+    setQrScannerStatus('Kamera wird gestartet …');
+    const element = document.getElementById('qrScannerModal');
+    if (!element) {
+      qrScanTarget = null;
+      toast('Kamera-Dialog ist nicht verfügbar.');
+      return;
+    }
+    if (globalThis.bootstrap && globalThis.bootstrap.Modal) {
+      globalThis.bootstrap.Modal.getOrCreateInstance(element).show();
+      startQrScanner();
+      return;
+    }
+    if (element.classList) element.classList.add('show');
+    if (element.style) element.style.display = 'block';
+    if (element.setAttribute) element.setAttribute('aria-hidden', 'false');
+    startQrScanner();
+  }
+
+  function startQrScanner() {
+    stopQrScanner();
+    const target = qrScanTarget;
+    if (!target) return;
+    if (!globalThis.QrScanner) {
+      setQrScannerStatus('QR-Scanner ist nicht verfügbar. Bitte Textcode verwenden.');
+      return;
+    }
+    try {
+      qrScanner = globalThis.QrScanner.createScanner({
+        video: document.getElementById('qrVideo'),
+        canvas: document.getElementById('qrCanvas'),
+        onStatus: setQrScannerStatus,
+        onError: (message) => {
+          setQrScannerStatus(message);
+          toast(message);
+        },
+        onCode: (code) => handleQrCode(target, code),
+      });
+      const starting = qrScanner.start();
+      if (starting && typeof starting.catch === 'function') {
+        starting.catch((error) => {
+          setQrScannerStatus(error.message || 'Kamera konnte nicht gestartet werden.');
+        });
+      }
+    } catch (error) {
+      setQrScannerStatus(error.message || 'Kamera konnte nicht gestartet werden.');
+    }
+  }
+
+  function handleQrCode(target, code) {
+    stopQrScanner();
+    closeQrScanner();
+    if (target === 'offer') joinGuest(code);
+    else if (target === 'answer') acceptInviteAnswer(code);
   }
 
   function playerById(id) {
@@ -564,7 +692,7 @@
       ? guestHasState ? 'Live · nur ansehen' : 'Verbunden · warte auf Daten'
       : guestHasState
         ? 'Verbindung getrennt · letzter Stand'
-        : guestAnswerCode ? 'Antwortcode bereit · warte auf Host' : 'Zuschauer · nicht verbunden';
+        : guestAnswerCode ? 'Antwort-QR bereit · warte auf Host' : 'Zuschauer · nicht verbunden';
     el.textContent = status;
     el.className = 'connection-status badge rounded-pill ' + (guestConnected ? 'connected' : 'pending');
   }
@@ -573,18 +701,18 @@
     const el = document.getElementById('tab-multiuser');
     if (!multiuserRole) {
       el.innerHTML =
-        '<div class="card"><h2>Multiuser · serverlos</h2>' +
+        '<div class="card"><h2>Multiuser · QR & serverlos</h2>' +
         '<p class="hint">Verbinde das Erfassungsgerät direkt mit den Handys. Die Turnierdaten laufen per WebRTC von Gerät zu Gerät; ein Account oder Signaling-Server ist nicht nötig.</p>' +
         '<div class="role-actions">' +
         '<button id="btnHostMode" class="btn btn-primary">Turnier teilen (Host)</button>' +
         '<button id="btnGuestMode" class="btn btn-outline-primary">Als Zuschauer verbinden</button>' +
         '</div></div>' +
-        '<div class="card"><h2>So funktioniert die Kopplung</h2>' +
-        '<ol class="steps"><li>Am Host ein Turnier starten und „Turnier teilen“ wählen.</li>' +
-        '<li>Am Host „Handy koppeln“ wählen und den Offer-Code an das Handy übertragen.</li>' +
-        '<li>Am Handy den Code einfügen, den Antwortcode erstellen und zurück an den Host übertragen.</li>' +
-        '<li>Am Host den Antwortcode übernehmen. Danach erscheinen neue Ergebnisse automatisch auf dem Handy.</li></ol>' +
-        '<p class="hint">Für jedes Handy wird eine eigene Kopplung erstellt. Am besten funktioniert die serverlose Verbindung im selben WLAN. Der Host muss während des Turniers eingeschaltet bleiben und diesen Tab geöffnet lassen.</p></div>';
+        '<div class="card"><h2>So funktioniert die QR-Kopplung</h2>' +
+        '<ol class="steps"><li>Am Host ein Turnier starten, „Turnier teilen“ und danach „Handy per QR koppeln“ wählen.</li>' +
+        '<li>Auf dem Handy „Als Zuschauer verbinden“ und „QR-Code scannen“ wählen. Den Offer-QR vom Host scannen.</li>' +
+        '<li>Das Handy zeigt einen Antwort-QR. Am Host „Antwort-QR scannen“ wählen und diesen Code scannen.</li>' +
+        '<li>Sobald die Direktverbindung steht, erscheinen neue Ergebnisse automatisch auf dem Handy.</li></ol>' +
+        '<p class="hint">Für jedes Handy wird eine eigene Kopplung mit zwei QR-Codes erstellt. Kamera-Zugriff benötigt HTTPS oder localhost. Alternativ kannst du weiterhin Textcodes verwenden. Am besten funktioniert die Verbindung im selben WLAN; der Host muss eingeschaltet bleiben und diesen Tab geöffnet lassen.</p></div>';
       return;
     }
     if (multiuserRole === 'host') {
@@ -605,27 +733,33 @@
       (multiuserPeers.pending ? ' · ' + multiuserPeers.pending + ' Kopplung(en) aktiv' : '') + '</p>' +
       '<div class="role-actions">' +
       '<button id="btnNewInvite" class="btn btn-primary"' + inviteDisabled + '>' +
-      (multiuserBusy ? 'Code wird erstellt …' : pendingInvite ? 'Kopplung aktiv' : 'Handy koppeln') + '</button>' +
+      (multiuserBusy ? 'QR-Code wird erstellt …' : pendingInvite ? 'Kopplung aktiv' : 'Handy per QR koppeln') + '</button>' +
       '<button id="btnLeaveMultiuser" class="btn btn-outline-secondary">Multiuser beenden</button></div></div>';
     if (pendingInvite) {
       html +=
-        '<div class="card"><h2>Handy koppeln</h2>' +
-        '<ol class="steps"><li>Offer-Code kopieren und auf dem Handy in „Als Zuschauer verbinden“ einfügen.</li>' +
-        '<li>Den dort erstellten Antwortcode zurückholen und hier einfügen.</li></ol>' +
+        '<div class="card"><h2>1. Offer-QR auf dem Handy scannen</h2>' +
+        '<p class="hint">Auf dem Handy „Als Zuschauer verbinden“ und „QR-Code scannen“ wählen. Dann diesen Code mit der Kamera scannen.</p>' +
+        '<div id="offerQr" class="qr-code mx-auto" role="img" aria-label="Offer-QR-Code"></div>' +
+        '<details class="text-code-details"><summary>Offer-Textcode stattdessen</summary>' +
         '<label class="form-label" for="offerCode">Offer-Code für dieses Handy</label>' +
         '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="offerCode" readonly>' + esc(pendingInvite.code) + '</textarea>' +
-        '<div class="role-actions"><button data-copy-target="offerCode" class="btn btn-outline-secondary">Offer-Code kopieren</button></div>' +
+        '<div class="role-actions"><button data-copy-target="offerCode" class="btn btn-outline-secondary">Offer-Textcode kopieren</button></div></details></div>' +
+        '<div class="card"><h2>2. Antwort-QR vom Handy scannen</h2>' +
+        '<p class="hint">Das Handy zeigt nach dem ersten Scan einen Antwort-QR. Diesen Code jetzt mit dieser Kamera scannen.</p>' +
+        '<div class="role-actions">' +
+        '<button id="btnScanAnswerQr" class="btn btn-primary"' + busy + '>Antwort-QR scannen</button>' +
+        '<button id="btnCancelInvite" class="btn btn-outline-secondary">Kopplung abbrechen</button></div>' +
+        '<details class="text-code-details"><summary>Antwort-Textcode stattdessen</summary>' +
         '<label class="form-label" for="answerInput">Antwortcode vom Handy</label>' +
         '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="answerInput" placeholder="Antwortcode hier einfügen"></textarea>' +
-        '<div class="role-actions">' +
-        '<button id="btnAcceptAnswer" class="btn btn-primary"' + busy + '>Antwortcode übernehmen</button>' +
-        '<button id="btnCancelInvite" class="btn btn-outline-secondary">Kopplung abbrechen</button></div></div>';
+        '<div class="role-actions"><button id="btnAcceptAnswer" class="btn btn-primary"' + busy + '>Antwort-Textcode übernehmen</button></div></details></div>';
     } else {
       html +=
         '<div class="card"><h2>Nächstes Handy</h2>' +
-        '<p class="hint">Sobald eine Kopplung abgeschlossen ist, kannst du mit „Handy koppeln“ ein weiteres Gerät hinzufügen.</p></div>';
+        '<p class="hint">Sobald eine Kopplung abgeschlossen ist, kannst du mit „Handy per QR koppeln“ ein weiteres Gerät hinzufügen.</p></div>';
     }
     el.innerHTML = html;
+    if (pendingInvite) mountQr('offerQr', pendingInvite.qrCode || pendingInvite.code);
   }
 
   function renderGuestPanel(el) {
@@ -633,7 +767,7 @@
       ? guestHasState ? 'Live verbunden · alle Änderungen kommen vom Host.' : 'Direktverbindung steht · warte auf die ersten Turnierdaten.'
       : guestHasState
         ? 'Verbindung getrennt · der letzte empfangene Stand bleibt sichtbar.'
-        : guestAnswerCode ? 'Antwortcode erstellt · der Host muss ihn noch übernehmen.' : 'Noch nicht mit einem Host verbunden.';
+        : guestAnswerCode ? 'Antwort-QR erstellt · der Host scannt ihn jetzt.' : 'Noch nicht mit einem Host verbunden.';
     let html =
       '<div class="card"><div class="panel-heading"><h2>Zuschauer · Live auf dem Handy</h2>' +
       '<span class="read-only-badge badge rounded-pill">Nur ansehen</span></div>' +
@@ -646,21 +780,26 @@
         : '<div class="card"><h2>Letzter empfangener Stand</h2><p class="hint">Die Verbindung ist getrennt. Für weitere Updates bitte den Multiuser-Modus verlassen und neu koppeln.</p></div>';
     } else if (guestAnswerCode) {
       html +=
-        '<div class="card"><h2>Antwortcode an den Host übertragen</h2>' +
-        '<p class="hint">Diesen Code kopieren und am Host in das Feld „Antwortcode vom Handy“ einfügen. Die Verbindung wird danach automatisch aufgebaut.</p>' +
+        '<div class="card"><h2>Antwort-QR dem Host zeigen</h2>' +
+        '<p class="hint">Am Host jetzt „Antwort-QR scannen“ wählen und diesen Code mit der Kamera scannen. Danach wird die Direktverbindung aufgebaut.</p>' +
+        '<div id="answerQr" class="qr-code mx-auto" role="img" aria-label="Antwort-QR-Code"></div>' +
+        '<details class="text-code-details"><summary>Antwort-Textcode stattdessen</summary>' +
         '<label class="form-label" for="answerCode">Dein Antwortcode</label>' +
         '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="answerCode" readonly>' + esc(guestAnswerCode) + '</textarea>' +
-        '<div class="role-actions"><button data-copy-target="answerCode" class="btn btn-outline-secondary">Antwortcode kopieren</button></div></div>';
+        '<div class="role-actions"><button data-copy-target="answerCode" class="btn btn-outline-secondary">Antwort-Textcode kopieren</button></div></details></div>';
     } else {
       html +=
-        '<div class="card"><h2>Mit dem Host koppeln</h2>' +
-        '<p class="hint">Den Offer-Code vom Host hier einfügen. Danach entsteht ein Antwortcode, den du zurück an den Host gibst.</p>' +
+        '<div class="card"><h2>Mit QR-Code verbinden</h2>' +
+        '<p class="hint">Scanne den Offer-QR, den der Host unter „Handy per QR koppeln“ anzeigt. Danach erscheint hier dein Antwort-QR.</p>' +
+        '<div class="role-actions"><button id="btnScanOfferQr" class="btn btn-primary btn-lg"' + (multiuserBusy ? ' disabled' : '') + '>QR-Code scannen</button></div>' +
+        '<details class="text-code-details"><summary>Mit Textcode verbinden</summary>' +
         '<label class="form-label" for="offerInput">Offer-Code vom Host</label>' +
         '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="offerInput" placeholder="Offer-Code hier einfügen"></textarea>' +
         '<div class="role-actions"><button id="btnJoin" class="btn btn-primary"' + (multiuserBusy ? ' disabled' : '') + '>' +
-        (multiuserBusy ? 'Antwortcode wird erstellt …' : 'Antwortcode erstellen') + '</button></div></div>';
+        (multiuserBusy ? 'Antwortcode wird erstellt …' : 'Antwortcode erstellen') + '</button></div></details></div>';
     }
     el.innerHTML = html;
+    if (guestAnswerCode && !guestHasState) mountQr('answerQr', guestAnswerQrCode || guestAnswerCode);
   }
 
   function parsePlayers(text) {
@@ -859,6 +998,9 @@
     else if (t.id === 'btnAcceptAnswer') acceptInviteAnswer();
     else if (t.id === 'btnCancelInvite') cancelInvite();
     else if (t.id === 'btnJoin') joinGuest();
+    else if (t.id === 'btnScanOfferQr') openQrScanner('offer');
+    else if (t.id === 'btnScanAnswerQr') openQrScanner('answer');
+    else if (t.id === 'btnQrScannerCancel') closeQrScanner();
   });
 
   document.addEventListener('change', (e) => {
@@ -874,6 +1016,14 @@
     }
     if (e.key === 'Enter' && e.target.id === 'addName') addPlayer();
   });
+
+  const qrModalElement = document.getElementById('qrScannerModal');
+  if (qrModalElement) {
+    qrModalElement.addEventListener('hidden.bs.modal', () => {
+      stopQrScanner();
+      qrScanTarget = null;
+    });
+  }
 
   document.getElementById('importFile').addEventListener('change', (e) => {
     if (e.target.files && e.target.files[0]) importJson(e.target.files[0]);

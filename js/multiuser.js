@@ -5,6 +5,8 @@
   const CHANNEL_NAME = 'tt-berliner-turnier';
   const MAX_MESSAGE_LENGTH = 2000000;
   const ICE_TIMEOUT = 12000;
+  const QR_PREFIX = 'Q1.';
+  const compression = global.fflate || (typeof module !== 'undefined' && module.exports ? require('../vendor/fflate/fflate.js') : null);
 
   function makeId() {
     if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
@@ -15,8 +17,7 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2);
   }
 
-  function encodeSignal(payload) {
-    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  function bytesToBase64Url(bytes) {
     let binary = '';
     for (const byte of bytes) binary += String.fromCharCode(byte);
     return global.btoa(binary)
@@ -25,30 +26,79 @@
       .replace(/=+$/g, '');
   }
 
+  function base64UrlToBytes(code) {
+    const base64 = code.replace(/-/g, '+').replace(/_/g, '/');
+    if (base64.length % 4 === 1) throw new Error('invalid');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const binary = global.atob(padded);
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  }
+
+  function encodeSignal(payload) {
+    return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  }
+
+  function compactSignal(payload) {
+    return {
+      v: payload.version,
+      k: payload.kind === 'offer' ? 0 : 1,
+      s: payload.session,
+      d: payload.sdp,
+    };
+  }
+
+  function expandSignal(payload) {
+    return {
+      version: payload.v,
+      kind: payload.k === 0 ? 'offer' : payload.k === 1 ? 'answer' : '',
+      session: payload.s,
+      sdp: payload.d,
+    };
+  }
+
+  function encodeQrSignal(payload) {
+    validateSignal(payload);
+    if (!compression || typeof compression.deflateSync !== 'function') return encodeSignal(payload);
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(compactSignal(payload)));
+      return QR_PREFIX + bytesToBase64Url(compression.deflateSync(bytes, { level: 9 }));
+    } catch (error) {
+      return encodeSignal(payload);
+    }
+  }
+
+  function validateSignal(payload, expectedKind) {
+    if (
+      !payload ||
+      payload.version !== VERSION ||
+      (payload.kind !== 'offer' && payload.kind !== 'answer') ||
+      typeof payload.session !== 'string' ||
+      !payload.session ||
+      typeof payload.sdp !== 'string' ||
+      !payload.sdp
+    ) {
+      throw new Error('invalid');
+    }
+    if (expectedKind && payload.kind !== expectedKind) {
+      throw new Error(expectedKind === 'offer' ? 'Offer-Code erwartet.' : 'Antwortcode erwartet.');
+    }
+    return payload;
+  }
+
   function decodeSignal(code, expectedKind) {
     try {
       const compact = String(code || '').trim().replace(/\s+/g, '');
       if (!compact) throw new Error('empty');
-      const base64 = compact.replace(/-/g, '+').replace(/_/g, '/');
-      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-      const binary = global.atob(padded);
-      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-      const payload = JSON.parse(new TextDecoder().decode(bytes));
-      if (
-        !payload ||
-        payload.version !== VERSION ||
-        (payload.kind !== 'offer' && payload.kind !== 'answer') ||
-        typeof payload.session !== 'string' ||
-        !payload.session ||
-        typeof payload.sdp !== 'string' ||
-        !payload.sdp
-      ) {
-        throw new Error('invalid');
+      let payload;
+      if (compact.startsWith(QR_PREFIX)) {
+        if (!compression || typeof compression.inflateSync !== 'function') throw new Error('invalid');
+        const compressed = base64UrlToBytes(compact.slice(QR_PREFIX.length));
+        const json = new TextDecoder().decode(compression.inflateSync(compressed));
+        payload = expandSignal(JSON.parse(json));
+      } else {
+        payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(compact)));
       }
-      if (expectedKind && payload.kind !== expectedKind) {
-        throw new Error(expectedKind === 'offer' ? 'Offer-Code erwartet.' : 'Antwortcode erwartet.');
-      }
-      return payload;
+      return validateSignal(payload, expectedKind);
     } catch (error) {
       if (error && error.message === 'Offer-Code erwartet.') throw error;
       if (error && error.message === 'Antwortcode erwartet.') throw error;
@@ -191,15 +241,13 @@
           throw new Error('Der Verbindungscode konnte nicht erstellt werden.');
         }
         emitPeers();
-        return {
-          id,
-          code: encodeSignal({
-            version: VERSION,
-            kind: 'offer',
-            session: id,
-            sdp: pc.localDescription.sdp,
-          }),
+        const signal = {
+          version: VERSION,
+          kind: 'offer',
+          session: id,
+          sdp: pc.localDescription.sdp,
         };
+        return { id, code: encodeSignal(signal), qrCode: encodeQrSignal(signal) };
       } catch (error) {
         peer.closed = true;
         peers.delete(id);
@@ -281,7 +329,7 @@
       channel.onerror = () => reportError(new Error('Bei der Zuschauer-Verbindung ist ein Fehler aufgetreten.'));
     };
 
-    async function join(code) {
+    async function joinInternal(code) {
       if (closed) throw new Error('Der Multiuser-Modus wurde beendet.');
       if (pc) throw new Error('Es wird bereits eine Verbindung aufgebaut.');
       const signal = decodeSignal(code, 'offer');
@@ -295,17 +343,27 @@
         if (!pc.localDescription || !pc.localDescription.sdp) {
           throw new Error('Der Antwortcode konnte nicht erstellt werden.');
         }
-        return encodeSignal({
+        const answerSignal = {
           version: VERSION,
           kind: 'answer',
           session: signal.session,
           sdp: pc.localDescription.sdp,
-        });
+        };
+        return { code: encodeSignal(answerSignal), qrCode: encodeQrSignal(answerSignal) };
       } catch (error) {
         try { pc.close(); } catch (closeError) {}
         pc = null;
         throw error;
       }
+    }
+
+    async function join(code) {
+      const result = await joinInternal(code);
+      return result.code;
+    }
+
+    async function joinWithQr(code) {
+      return joinInternal(code);
     }
 
     function close() {
@@ -321,12 +379,14 @@
       pc = null;
     }
 
-    return { join, close };
+    return { join, joinWithQr, close };
   }
 
   const api = {
     VERSION,
+    QR_PREFIX,
     encodeSignal,
+    encodeQrSignal,
     decodeSignal,
     isValidState,
     parseMessage,

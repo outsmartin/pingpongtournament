@@ -64,6 +64,7 @@ global.FileReader = class FileReader {
 global.confirm = () => true;
 
 global.Berliner = require('../js/berliner.js');
+global.QrView = require('../js/qr-view.js');
 require('../js/app.js');
 
 function click(id) {
@@ -212,10 +213,14 @@ async function runGuestReadOnly() {
   };
   click('btnGuestMode');
   assert.strictEqual(global.document.getElementById('btnExport').disabled, true);
+  assert.ok(global.document.getElementById('tab-multiuser').innerHTML.includes('btnScanOfferQr'));
+  assert.ok(global.document.getElementById('tab-multiuser').innerHTML.includes('offerInput'));
   global.document.getElementById('offerInput').value = 'offer-code';
   click('btnJoin');
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.ok(guestOptions, 'Zuschauer-Client wurde erstellt');
+  assert.ok(global.document.getElementById('tab-multiuser').innerHTML.includes('answerQr'));
+  assert.ok(global.document.getElementById('answerQr').innerHTML.includes('<svg'));
   guestOptions.onState(hostState);
   assert.strictEqual(global.document.getElementById('btnExport').disabled, false);
 
@@ -240,7 +245,75 @@ async function runGuestReadOnly() {
   console.log('OK  Zuschauer-Ansicht ist read-only und empfängt Live-Updates');
 }
 
+async function runQrScanUi() {
+  let scannerOptions = null;
+  let scannerStopped = false;
+  let joinedCode = '';
+  global.QrScanner = {
+    createScanner(options) {
+      scannerOptions = options;
+      return {
+        start() { return Promise.resolve(); },
+        stop() { scannerStopped = true; },
+      };
+    },
+  };
+  global.Multiuser = {
+    createGuest() {
+      return {
+        async joinWithQr(code) {
+          joinedCode = code;
+          return { code: 'answer-text', qrCode: 'answer-qr' };
+        },
+        close() {},
+      };
+    },
+  };
+  click('btnGuestMode');
+  click('btnScanOfferQr');
+  assert.ok(scannerOptions, 'QR-Scanner wurde über den Button gestartet');
+  scannerOptions.onCode('qr-offer');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.strictEqual(joinedCode, 'qr-offer');
+  assert.strictEqual(scannerStopped, true);
+  assert.ok(global.document.getElementById('tab-multiuser').innerHTML.includes('answerQr'));
+  assert.ok(global.document.getElementById('answerQr').innerHTML.includes('<svg'));
+  click('btnLeaveMultiuser');
+
+  let acceptedAnswer = null;
+  global.Multiuser = {
+    createHost() {
+      return {
+        broadcast() {},
+        close() {},
+        async createInvite() {
+          return { id: 'invite-1', code: 'offer-text', qrCode: 'offer-qr' };
+        },
+        async acceptAnswer(id, code) {
+          acceptedAnswer = { id, code };
+        },
+        cancelInvite() {},
+      };
+    },
+  };
+  click('btnHostMode');
+  click('btnNewInvite');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.ok(global.document.getElementById('tab-multiuser').innerHTML.includes('offerQr'));
+  assert.ok(global.document.getElementById('offerQr').innerHTML.includes('<svg'));
+  scannerStopped = false;
+  click('btnScanAnswerQr');
+  assert.ok(scannerOptions, 'Host-Scanner wurde gestartet');
+  scannerOptions.onCode('answer-qr');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepStrictEqual(acceptedAnswer, { id: 'invite-1', code: 'answer-qr' });
+  assert.strictEqual(scannerStopped, true);
+  click('btnLeaveMultiuser');
+  console.log('OK  QR-Scan-Buttons koppeln Handy und Host in beide Richtungen');
+}
+
 runGuestReadOnly()
+  .then(runQrScanUi)
   .then(() => console.log('Alle Smoketests bestanden.'))
   .catch((error) => {
     console.error(error);
