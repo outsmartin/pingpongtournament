@@ -161,6 +161,7 @@ async function testDirectSync() {
     onPeers: (connected, pending) => { peerCounts = { connected, pending }; },
   });
   const invite = await host.createInvite();
+  assert.ok(invite.qrCode.startsWith(Multiuser.QR_PREFIX));
   const received = [];
   let guestStatus = null;
   const guest = Multiuser.createGuest({
@@ -168,8 +169,9 @@ async function testDirectSync() {
     onState: (state) => received.push(state),
     onStatus: (status) => { guestStatus = status; },
   });
-  const answer = await guest.join(invite.code);
-  await host.acceptAnswer(invite.id, answer);
+  const answer = await guest.joinWithQr(invite.qrCode);
+  assert.ok(answer.qrCode.startsWith(Multiuser.QR_PREFIX));
+  await host.acceptAnswer(invite.id, answer.qrCode);
   await settle();
   assert.strictEqual(guestStatus.connected, true);
   assert.strictEqual(peerCounts.connected, 1);
@@ -179,7 +181,7 @@ async function testDirectSync() {
   host.broadcast(current);
   await settle();
   assert.strictEqual(received[received.length - 1].name, 'Aktualisiert');
-  assert.throws(() => Multiuser.decodeSignal(answer, 'offer'), /Offer-Code erwartet/);
+  assert.throws(() => Multiuser.decodeSignal(answer.qrCode, 'offer'), /Offer-Code erwartet/);
   const guestPc = FakePeerConnection.instances.find((candidate) => candidate.receivedChannel);
   guestPc.receivedChannel.close();
   await settle();
@@ -187,7 +189,7 @@ async function testDirectSync() {
   assert.deepStrictEqual(peerCounts, { connected: 0, pending: 0 });
   host.close();
   guest.close();
-  console.log('OK  direkte Host-/Zuschauer-Synchronisation');
+  console.log('OK  QR-Signaling und direkte Host-/Zuschauer-Synchronisation');
 }
 
 async function testMultipleGuests() {

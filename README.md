@@ -15,6 +15,7 @@ Eine eigenständige Turniersoftware für Tischtennis im **Berliner System** (Sch
 - **Verlauf** aller Runden, Ergebnisse nachträglich korrigierbar (Tabelle rechnet sofort neu)
 - **Spielernachmeldung** während des laufenden Turniers (Start mit 0 Punkten ab nächster Runde)
 - **Multiuser ohne Server**: Ein Host erfasst zentral, mehrere Zuschauer empfangen den Stand direkt per WebRTC und sehen eine mobil optimierte read-only-Ansicht
+- **QR-Kopplung**: Offer- und Antwort-Code werden als QR-Codes angezeigt und mit der Handykamera gescannt; Textcodes bleiben als Fallback erhalten
 - **Bootstrap-Oberfläche**: responsive Navigation, Formulare und Tabellen für Smartphone, Tablet und Desktop
 - **Gut lesbare Typografie**: 17 px Basis auf dem Handy, 18 px ab Tablet, kräftigere Kontraste und große Touch-Flächen
 - **Export/Import** des Turniers als JSON, Tabelle als CSV, Druckansicht
@@ -22,7 +23,7 @@ Eine eigenständige Turniersoftware für Tischtennis im **Berliner System** (Sch
 
 ## Benutzung
 
-Einfach `index.html` im Browser öffnen — kein Build und keine externe Laufzeitabhängigkeit. **Bootstrap 5.3.9** ist lokal unter `vendor/bootstrap/` mitgeliefert; für den Offline-Modus ist kein Server nötig.
+Einfach `index.html` im Browser öffnen — kein Build und keine externen Laufzeitdienste. **Bootstrap 5.3.9** sowie die Bibliotheken für QR-Erzeugung, QR-Decoding und Kompression sind lokal unter `vendor/` mitgeliefert; für den Offline-Modus ist kein Server nötig.
 
 Alternativ lokal servieren:
 
@@ -38,20 +39,22 @@ Die Oberfläche nutzt Bootstrap-Container, Grid, Navigation, Formulare und respo
 
 Die eigene Typografie-Schicht in `css/styles.css` verwendet 17 px Basis auf dem Handy und 18 px ab 768 px, dunkle Sekundärtexte, größere Überschriften sowie mindestens 44 px hohe Buttons und Formularfelder. Bootstrap und seine MIT-Lizenz liegen unter `vendor/bootstrap/`.
 
-## Multiuser ohne Server
+## Multiuser mit QR-Code (serverlos)
 
 Der Host bleibt die alleinige Instanz für Änderungen. Zuschauer können Runde, Tabelle und Verlauf live ansehen, aber keine Ergebnisse eintragen, Runden abschließen oder Spieler hinzufügen.
 
 1. Am Erfassungsgerät ein Turnier starten und den Tab **Multiuser** öffnen.
-2. **Turnier teilen (Host)** und danach **Handy koppeln** wählen.
-3. Den angezeigten **Offer-Code** vollständig kopieren und auf dem Handy übertragen.
-4. Auf dem Handy **Multiuser → Als Zuschauer verbinden** öffnen, den Offer-Code einfügen und **Antwortcode erstellen** wählen.
-5. Den Antwortcode zurück zum Host übertragen, dort einfügen und **Antwortcode übernehmen** wählen.
-6. Nach dem Verbindungsaufbau erscheint der aktuelle Stand automatisch auf dem Handy. Für jedes weitere Handy die Kopplung wiederholen.
+2. **Turnier teilen (Host)** und danach **Handy per QR koppeln** wählen. Der Host zeigt den Offer-QR an.
+3. Auf dem Handy **Multiuser → Als Zuschauer verbinden → QR-Code scannen** wählen und den Offer-QR vom Host scannen.
+4. Das Handy erstellt und zeigt einen **Antwort-QR**.
+5. Am Host **Antwort-QR scannen** wählen und den Code vom Handy scannen. Danach steht die Direktverbindung; neue Ergebnisse erscheinen automatisch auf dem Handy.
+6. Für jedes weitere Handy wird ein eigener Offer-/Antwort-QR-Durchlauf benötigt.
 
-Die Offer-/Answer-Codes enthalten die WebRTC-Verbindungsinformationen und können lang sein. Sie bitte nur an gewünschte Zuschauer weitergeben. Es gibt keinen Account und keinen Signaling-Server; die Codes werden manuell ausgetauscht. Nach einem Neuladen des Host- oder Zuschauer-Tabs ist eine neue Kopplung nötig.
+Die QR-Codes enthalten die WebRTC-Verbindungsinformationen in komprimierter Form (`Q1.`). Kleine Codes verwenden eine höhere QR-Fehlerkorrektur; bei sehr großen Netzwerkinformationen wird automatisch eine Variante mit größerer Kapazität versucht. Reicht auch diese nicht aus, erscheint ein Hinweis und der **Textcode** kann weiterhin kopiert und eingefügt werden. Die Textcode-Felder sind unter den jeweiligen QR-Codes eingeklappt.
 
-**Grenzen:** Die einfachste Verbindung besteht im selben WLAN. Der Host muss eingeschaltet bleiben und den Tab geöffnet lassen. Für Verbindungen über das Internet können STUN und gegebenenfalls TURN nötig sein; TURN relayed den Verkehr über einen Server. Standardmäßig sind keine externen ICE-Server konfiguriert. Optional kann vor dem Kopplen `globalThis.TT_ICE_SERVERS` mit einer eigenen ICE-Serverliste gesetzt werden; Zugangsdaten dafür gehören nicht ins Repository.
+Es gibt keinen Account und keinen Signaling-Server. Die Codes bitte nur an gewünschte Zuschauer weitergeben. Nach einem Neuladen des Host- oder Zuschauer-Tabs ist eine neue Kopplung nötig.
+
+**Kamera und Grenzen:** Der Kamera-Zugriff benötigt **HTTPS oder localhost** und die ausdrückliche Erlaubnis im Browser. Auf iOS wird die Kamera direkt aus dem Scan-Button heraus gestartet. Die einfachste WebRTC-Verbindung besteht im selben WLAN. Der Host muss eingeschaltet bleiben und den Tab geöffnet lassen. Für Verbindungen über das Internet können STUN und gegebenenfalls TURN nötig sein; TURN relayed den Verkehr über einen Server. Standardmäßig sind keine externen ICE-Server konfiguriert. Optional kann vor dem Kopplen `globalThis.TT_ICE_SERVERS` mit einer eigenen ICE-Serverliste gesetzt werden; Zugangsdaten dafür gehören nicht ins Repository.
 
 ## Rundenempfehlung
 
@@ -64,19 +67,22 @@ Die Paarungslogik (`js/berliner.js`) ist als eigenständiges Modul umgesetzt und
 ```bash
 node test/berliner.test.js
 node test/multiuser.test.js
+node test/qr.test.js
 node test/app.smoke.js
 ```
 
-Geprüft werden u. a. vollständige Runden, keine Wiederholungspaarungen, Freilos- und Buchholz-Wertung, WebRTC-Codeverarbeitung, Synchronisation mit mehreren Zuschauern sowie die read-only-Zuschaueransicht.
+Geprüft werden u. a. vollständige Runden, keine Wiederholungspaarungen, Freilos- und Buchholz-Wertung, WebRTC-Codeverarbeitung, QR-Erzeugung und jsQR-Decoding, Kamera-Loop, Synchronisation mit mehreren Zuschauern sowie die read-only-Zuschaueransicht.
 
 ## Projektstruktur
 
 ```
 index.html          Weboberfläche
-css/styles.css      Eigene Typografie und Turnier-Stile über Bootstrap
-vendor/bootstrap/   Lokal eingebundenes Bootstrap 5.3.9 inkl. Lizenz
+css/styles.css      Eigene Typografie, QR-Darstellung und Turnier-Stile
+vendor/             Lokal eingebundene UI-, QR- und Kompressionsbibliotheken inkl. Lizenzen
 js/berliner.js      Paarungs- und Wertungslogik (Berliner System, framework-frei)
-js/multiuser.js     Serverlose WebRTC-Kopplung und Host-/Zuschauer-Protokoll
-js/app.js           UI-Logik, Persistenz, Import/Export und Live-Ansichten
-test/               Node-Tests für Turnierlogik, Multiuser und UI
+js/multiuser.js     Serverlose WebRTC-Kopplung und komprimiertes QR-Signaling
+js/qr-view.js       Lokale QR-SVG-Erzeugung mit Overflow-Fallback
+js/qr-scanner.js    Kamera-Zugriff und jsQR-Decoding
+js/app.js           UI-Logik, Persistenz, Import/Export, QR-Dialoge und Live-Ansichten
+test/               Node-Tests für Turnierlogik, Multiuser, QR und UI
 ```
