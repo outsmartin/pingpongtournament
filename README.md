@@ -15,12 +15,14 @@ Eine eigenständige Turniersoftware für Tischtennis im **Berliner System** (Sch
 - **Verlauf** aller Runden, Ergebnisse nachträglich korrigierbar (Tabelle rechnet sofort neu)
 - **Spielernachmeldung** während des laufenden Turniers (Start mit 0 Punkten ab nächster Runde)
 - **Multiuser ohne Server**: Ein Host erfasst zentral, mehrere Zuschauer empfangen den Stand direkt per WebRTC und sehen eine mobil optimierte read-only-Ansicht
+- **Bootstrap-Oberfläche**: responsive Navigation, Formulare und Tabellen für Smartphone, Tablet und Desktop
+- **Gut lesbare Typografie**: 17 px Basis auf dem Handy, 18 px ab Tablet, kräftigere Kontraste und große Touch-Flächen
 - **Export/Import** des Turniers als JSON, Tabelle als CSV, Druckansicht
 - Turnierdaten werden im Offline-/Host-Modus automatisch im Browser (`localStorage`) gespeichert
 
 ## Benutzung
 
-Einfach `index.html` im Browser öffnen — kein Build und keine Abhängigkeiten. Für den Offline-Modus ist kein Server nötig.
+Einfach `index.html` im Browser öffnen — kein Build und keine externe Laufzeitabhängigkeit. **Bootstrap 5.3.9** ist lokal unter `vendor/bootstrap/` mitgeliefert; für den Offline-Modus ist kein Server nötig.
 
 Alternativ lokal servieren:
 
@@ -29,6 +31,12 @@ npx serve .
 ```
 
 Je nach Browser muss WebRTC über `localhost` oder HTTPS verfügbar sein. Das betrifft nur die Auslieferung der statischen Dateien, nicht die Turnier-Synchronisation.
+
+## Darstellung für Mobile und Tablet
+
+Die Oberfläche nutzt Bootstrap-Container, Grid, Navigation, Formulare und responsive Tabellen. Unterhalb des `lg`-Breakpoints lassen sich die Header-Aktionen über **Aktionen** ein- und ausblenden. Breite Tabellen werden horizontal scrollbar, statt Schrift und Ergebnisse zusammenzudrücken.
+
+Die eigene Typografie-Schicht in `css/styles.css` verwendet 17 px Basis auf dem Handy und 18 px ab 768 px, dunkle Sekundärtexte, größere Überschriften sowie mindestens 44 px hohe Buttons und Formularfelder. Bootstrap und seine MIT-Lizenz liegen unter `vendor/bootstrap/`.
 
 ## Multiuser ohne Server
 
@@ -65,7 +73,8 @@ Geprüft werden u. a. vollständige Runden, keine Wiederholungspaarungen, Freilo
 
 ```
 index.html          Weboberfläche
-css/styles.css      Styling (inkl. Mobile- und Druckansicht)
+css/styles.css      Eigene Typografie und Turnier-Stile über Bootstrap
+vendor/bootstrap/   Lokal eingebundenes Bootstrap 5.3.9 inkl. Lizenz
 js/berliner.js      Paarungs- und Wertungslogik (Berliner System, framework-frei)
 js/multiuser.js     Serverlose WebRTC-Kopplung und Host-/Zuschauer-Protokoll
 js/app.js           UI-Logik, Persistenz, Import/Export und Live-Ansichten

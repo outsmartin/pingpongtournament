@@ -1,44 +1,57 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e7490">
   <title>Tischtennis-Turnier · Berliner System</title>
+  <link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <a class="visually-hidden-focusable btn btn-primary m-2" href="#mainContent">Zum Inhalt springen</a>
   <header class="topbar no-print">
-    <div class="brand">
-      <h1>🏓 Tischtennis-Turnier</h1>
-      <span class="subtitle">Berliner System</span>
-    </div>
-    <div id="tournamentMeta" class="meta"></div>
-    <span id="multiuserStatus" class="connection-status" hidden></span>
-    <nav class="tabs" id="tabs">
-      <button data-tab="turnier" class="tab active">Turnier</button>
-      <button data-tab="tabelle" class="tab">Tabelle</button>
-      <button data-tab="verlauf" class="tab">Verlauf</button>
-      <button data-tab="multiuser" class="tab">Multiuser</button>
-    </nav>
-    <div class="actions">
-      <button id="btnExport" title="Turnier als JSON sichern">Export</button>
-      <button id="btnImport" title="Turnier aus JSON laden">Import</button>
-      <button id="btnCsv" title="Tabelle als CSV exportieren">CSV</button>
-      <button id="btnPrint" title="Aktuelle Ansicht drucken">Drucken</button>
-      <button id="btnReset" class="danger" title="Turnier zurücksetzen">Neu</button>
+    <div class="container-xxl">
+      <div class="d-flex flex-wrap align-items-center gap-2 py-2">
+        <div class="brand d-flex align-items-center gap-2 me-lg-3">
+          <h1 class="h4 mb-0">🏓 Tischtennis-Turnier</h1>
+          <span class="subtitle badge rounded-pill">Berliner System</span>
+        </div>
+        <div class="header-status d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+          <div id="tournamentMeta" class="meta"></div>
+          <span id="multiuserStatus" class="connection-status badge rounded-pill" hidden></span>
+        </div>
+        <button class="btn btn-outline-secondary d-lg-none ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#headerActions" aria-expanded="false" aria-controls="headerActions">
+          Aktionen
+        </button>
+      </div>
+      <nav class="tabs nav nav-pills flex-nowrap overflow-auto pb-2" id="tabs" aria-label="Turnierbereiche">
+        <button type="button" data-tab="turnier" class="tab nav-link active" aria-current="page">Turnier</button>
+        <button type="button" data-tab="tabelle" class="tab nav-link">Tabelle</button>
+        <button type="button" data-tab="verlauf" class="tab nav-link">Verlauf</button>
+        <button type="button" data-tab="multiuser" class="tab nav-link">Multiuser</button>
+      </nav>
+      <div id="headerActions" class="collapse d-lg-flex actions justify-content-lg-end gap-2 pb-2 pb-lg-0">
+        <button type="button" id="btnExport" class="btn btn-outline-secondary" title="Turnier als JSON sichern">Export</button>
+        <button type="button" id="btnImport" class="btn btn-outline-secondary" title="Turnier aus JSON laden">Import</button>
+        <button type="button" id="btnCsv" class="btn btn-outline-secondary" title="Tabelle als CSV exportieren">CSV</button>
+        <button type="button" id="btnPrint" class="btn btn-outline-secondary" title="Aktuelle Ansicht drucken">Drucken</button>
+        <button type="button" id="btnReset" class="btn btn-outline-danger" title="Turnier zurücksetzen">Neu</button>
+      </div>
     </div>
   </header>
 
-  <main>
-    <section id="tab-turnier"></section>
-    <section id="tab-tabelle" hidden></section>
-    <section id="tab-verlauf" hidden></section>
-    <section id="tab-multiuser" hidden></section>
+  <main id="mainContent" class="container-xxl py-3 py-md-4" tabindex="-1">
+    <section id="tab-turnier" class="tab-panel"></section>
+    <section id="tab-tabelle" class="tab-panel" hidden></section>
+    <section id="tab-verlauf" class="tab-panel" hidden></section>
+    <section id="tab-multiuser" class="tab-panel" hidden></section>
   </main>
 
-  <div id="toast" class="toast no-print" hidden></div>
+  <div id="toast" class="app-toast no-print" role="status" aria-live="polite" hidden></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
 
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="js/berliner.js"></script>
   <script src="js/multiuser.js"></script>
   <script src="js/app.js"></script>
