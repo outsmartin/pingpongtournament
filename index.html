@@ -13,10 +13,12 @@
       <span class="subtitle">Berliner System</span>
     </div>
     <div id="tournamentMeta" class="meta"></div>
+    <span id="multiuserStatus" class="connection-status" hidden></span>
     <nav class="tabs" id="tabs">
       <button data-tab="turnier" class="tab active">Turnier</button>
       <button data-tab="tabelle" class="tab">Tabelle</button>
       <button data-tab="verlauf" class="tab">Verlauf</button>
+      <button data-tab="multiuser" class="tab">Multiuser</button>
     </nav>
     <div class="actions">
       <button id="btnExport" title="Turnier als JSON sichern">Export</button>
@@ -31,12 +33,14 @@
     <section id="tab-turnier"></section>
     <section id="tab-tabelle" hidden></section>
     <section id="tab-verlauf" hidden></section>
+    <section id="tab-multiuser" hidden></section>
   </main>
 
   <div id="toast" class="toast no-print" hidden></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
 
   <script src="js/berliner.js"></script>
+  <script src="js/multiuser.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

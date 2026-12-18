@@ -1,6 +1,6 @@
 # 🏓 Tischtennis-Turnier · Berliner System
 
-Eine eigenständige Turniersoftware für Tischtennis im **Berliner System** (Schweizer-System-Variante) — komplett ohne Server, läuft direkt im Browser.
+Eine eigenständige Turniersoftware für Tischtennis im **Berliner System** (Schweizer-System-Variante). Der Offline-Modus läuft direkt im Browser; optional können Ergebnisse über eine **serverlose WebRTC-Direktverbindung** auf weitere Geräte übertragen werden.
 
 ## Features
 
@@ -14,18 +14,36 @@ Eine eigenständige Turniersoftware für Tischtennis im **Berliner System** (Sch
 - **Livetabelle** mit Rangfolge nach **Punkte → Buchholz → Satzverhältnis → Setzposition**
 - **Verlauf** aller Runden, Ergebnisse nachträglich korrigierbar (Tabelle rechnet sofort neu)
 - **Spielernachmeldung** während des laufenden Turniers (Start mit 0 Punkten ab nächster Runde)
+- **Multiuser ohne Server**: Ein Host erfasst zentral, mehrere Zuschauer empfangen den Stand direkt per WebRTC und sehen eine mobil optimierte read-only-Ansicht
 - **Export/Import** des Turniers als JSON, Tabelle als CSV, Druckansicht
-- Turnierdaten werden automatisch im Browser (`localStorage`) gespeichert
+- Turnierdaten werden im Offline-/Host-Modus automatisch im Browser (`localStorage`) gespeichert
 
 ## Benutzung
 
-Einfach `index.html` im Browser öffnen — kein Build, keine Abhängigkeiten, kein Server.
+Einfach `index.html` im Browser öffnen — kein Build und keine Abhängigkeiten. Für den Offline-Modus ist kein Server nötig.
 
 Alternativ lokal servieren:
 
 ```bash
 npx serve .
 ```
+
+Je nach Browser muss WebRTC über `localhost` oder HTTPS verfügbar sein. Das betrifft nur die Auslieferung der statischen Dateien, nicht die Turnier-Synchronisation.
+
+## Multiuser ohne Server
+
+Der Host bleibt die alleinige Instanz für Änderungen. Zuschauer können Runde, Tabelle und Verlauf live ansehen, aber keine Ergebnisse eintragen, Runden abschließen oder Spieler hinzufügen.
+
+1. Am Erfassungsgerät ein Turnier starten und den Tab **Multiuser** öffnen.
+2. **Turnier teilen (Host)** und danach **Handy koppeln** wählen.
+3. Den angezeigten **Offer-Code** vollständig kopieren und auf dem Handy übertragen.
+4. Auf dem Handy **Multiuser → Als Zuschauer verbinden** öffnen, den Offer-Code einfügen und **Antwortcode erstellen** wählen.
+5. Den Antwortcode zurück zum Host übertragen, dort einfügen und **Antwortcode übernehmen** wählen.
+6. Nach dem Verbindungsaufbau erscheint der aktuelle Stand automatisch auf dem Handy. Für jedes weitere Handy die Kopplung wiederholen.
+
+Die Offer-/Answer-Codes enthalten die WebRTC-Verbindungsinformationen und können lang sein. Sie bitte nur an gewünschte Zuschauer weitergeben. Es gibt keinen Account und keinen Signaling-Server; die Codes werden manuell ausgetauscht. Nach einem Neuladen des Host- oder Zuschauer-Tabs ist eine neue Kopplung nötig.
+
+**Grenzen:** Die einfachste Verbindung besteht im selben WLAN. Der Host muss eingeschaltet bleiben und den Tab geöffnet lassen. Für Verbindungen über das Internet können STUN und gegebenenfalls TURN nötig sein; TURN relayed den Verkehr über einen Server. Standardmäßig sind keine externen ICE-Server konfiguriert. Optional kann vor dem Kopplen `globalThis.TT_ICE_SERVERS` mit einer eigenen ICE-Serverliste gesetzt werden; Zugangsdaten dafür gehören nicht ins Repository.
 
 ## Rundenempfehlung
 
@@ -37,16 +55,19 @@ Die Paarungslogik (`js/berliner.js`) ist als eigenständiges Modul umgesetzt und
 
 ```bash
 node test/berliner.test.js
+node test/multiuser.test.js
+node test/app.smoke.js
 ```
 
-Geprüft werden u. a.: vollständige Runden (jeder Spieler genau ein Spiel bzw. ein Freilos), keine Wiederholungspaarungen über das ganze Turnier, korrekte Punktekaskade bei ungeraden Gruppen, Buchholz-Wertung und Freilos-Wertung.
+Geprüft werden u. a. vollständige Runden, keine Wiederholungspaarungen, Freilos- und Buchholz-Wertung, WebRTC-Codeverarbeitung, Synchronisation mit mehreren Zuschauern sowie die read-only-Zuschaueransicht.
 
 ## Projektstruktur
 
 ```
 index.html          Weboberfläche
-css/styles.css      Styling (inkl. Druckansicht)
+css/styles.css      Styling (inkl. Mobile- und Druckansicht)
 js/berliner.js      Paarungs- und Wertungslogik (Berliner System, framework-frei)
-js/app.js           UI-Logik, Persistenz, Import/Export
-test/               Node-Tests für die Turnierlogik
+js/multiuser.js     Serverlose WebRTC-Kopplung und Host-/Zuschauer-Protokoll
+js/app.js           UI-Logik, Persistenz, Import/Export und Live-Ansichten
+test/               Node-Tests für Turnierlogik, Multiuser und UI
 ```

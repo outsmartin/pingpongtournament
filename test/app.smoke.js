@@ -189,4 +189,60 @@ const standings = Berliner.computeStandings(
 );
 assert.strictEqual(standings[0].player.name, 'A');
 console.log('OK  Wertungsfunktion erreichbar');
-console.log('Alle Smoketests bestanden.');
+
+async function runGuestReadOnly() {
+  for (const k of Object.keys(storage)) delete storage[k];
+  global.document.getElementById('tName').value = 'Live-Test';
+  global.document.getElementById('tRounds').value = '2';
+  global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara\nDavid';
+  click('btnStart');
+  const hostState = storedState();
+  const storedBefore = storage['tt-berliner-turnier-v1'];
+  assert.ok(global.document.getElementById('tab-turnier').innerHTML.includes('score-select'));
+
+  let guestOptions = null;
+  global.Multiuser = {
+    createGuest(options) {
+      guestOptions = options;
+      return {
+        async join() { return 'antwort-code'; },
+        close() {},
+      };
+    },
+  };
+  click('btnGuestMode');
+  assert.strictEqual(global.document.getElementById('btnExport').disabled, true);
+  global.document.getElementById('offerInput').value = 'offer-code';
+  click('btnJoin');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.ok(guestOptions, 'Zuschauer-Client wurde erstellt');
+  guestOptions.onState(hostState);
+  assert.strictEqual(global.document.getElementById('btnExport').disabled, false);
+
+  const html = global.document.getElementById('tab-turnier').innerHTML;
+  assert.ok(!html.includes('score-select'), 'Zuschauer sehen keine Ergebnis-Selekte');
+  assert.ok(!html.includes('btnCloseRound'), 'Zuschauer können keine Runde abschließen');
+  assert.ok(!html.includes('btnAddPlayer'), 'Zuschauer können keine Spieler nachmelden');
+  assert.ok(html.includes('Nur ansehen'));
+  const beforeChange = JSON.stringify(hostState);
+  changeResult(0, '3:0');
+  click('btnCloseRound');
+  click('btnAddPlayer');
+  assert.strictEqual(JSON.stringify(hostState), beforeChange, 'Zuschauer-Aktionen verändern den Host-Stand nicht');
+  assert.strictEqual(storage['tt-berliner-turnier-v1'], storedBefore, 'Zuschauer überschreiben den lokalen Speicher nicht');
+
+  const updated = JSON.parse(JSON.stringify(hostState));
+  updated.name = 'Live aktualisiert';
+  guestOptions.onState(updated);
+  assert.ok(global.document.getElementById('tournamentMeta').textContent.includes('Live aktualisiert'));
+  click('btnLeaveMultiuser');
+  assert.ok(global.document.getElementById('tab-multiuser').innerHTML.includes('btnHostMode'));
+  console.log('OK  Zuschauer-Ansicht ist read-only und empfängt Live-Updates');
+}
+
+runGuestReadOnly()
+  .then(() => console.log('Alle Smoketests bestanden.'))
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
