@@ -364,7 +364,7 @@
       options += '<option value="' + label + '"' + (current === label ? ' selected' : '') + '>' + label + '</option>';
     }
     return (
-      '<select class="score-select" data-result="' + idx + '">' +
+      '<select class="score-select form-select" data-result="' + idx + '">' +
       options +
       '</select>'
     );
@@ -419,8 +419,8 @@
       const complete = done === total && total > 0;
       const isLast = state.currentRound === state.roundsTotal;
       const closeControl = isReadOnly()
-        ? '<span class="read-only-badge">Nur ansehen</span>'
-        : '<button id="btnCloseRound" class="primary"' + (complete ? '' : ' disabled') + '>' +
+        ? '<span class="read-only-badge badge rounded-pill">Nur ansehen</span>'
+        : '<button id="btnCloseRound" class="btn btn-primary"' + (complete ? '' : ' disabled') + '>' +
           (isLast ? 'Runde abschließen & Turnier beenden' : 'Runde abschließen & nächste auslosen') +
           '</button>';
       const hint = isReadOnly()
@@ -431,7 +431,7 @@
         '<span class="round-title">Runde ' + state.currentRound + ' von ' + state.roundsTotal + '</span>' +
         '<span class="progress">' + done + ' von ' + total + ' Spielen eingetragen</span>' +
         closeControl + '</div>' +
-        '<div class="table-scroll"><table><thead><tr><th></th><th>Spieler 1</th><th></th><th>Spieler 2</th><th>Ergebnis</th></tr></thead>' +
+        '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr><th></th><th>Spieler 1</th><th></th><th>Spieler 2</th><th>Ergebnis</th></tr></thead>' +
         '<tbody>' + matchTableRows(state.currentRound, !isReadOnly()) + '</tbody></table></div>' +
         '<p class="hint" style="margin-top:12px">' + hint + '</p>' +
         '</div>';
@@ -440,9 +440,10 @@
       html +=
         '<div class="card"><h2>Spieler nachmelden</h2>' +
         '<p class="hint">Neue Spieler starten mit 0 Punkten und spielen ab der nächsten Runde mit.</p>' +
-        '<div class="add-player"><div><label for="addName">Name</label>' +
-        '<input type="text" id="addName" placeholder="Vor- und Nachname"></div>' +
-        '<button id="btnAddPlayer" class="primary">Hinzufügen</button></div></div>';
+        '<div class="add-player row g-2 align-items-end">' +
+        '<div class="col-12 col-sm-8 col-md-6 col-lg-4"><label class="form-label" for="addName">Name</label>' +
+        '<input type="text" class="form-control" id="addName" placeholder="Vor- und Nachname"></div>' +
+        '<div class="col-12 col-sm-4 col-md-auto"><button id="btnAddPlayer" class="btn btn-primary w-100">Hinzufügen</button></div></div></div>';
     }
     html += '<div class="card"><h2>Aktuelle Tabelle</h2>' + standingsTable(standings()) + '</div>';
     el.innerHTML = html;
@@ -452,15 +453,15 @@
     return (
       '<div class="card"><h2>Turnier anlegen</h2>' +
       '<p class="hint">Berliner System: Nach jeder Runde werden Spieler mit gleichen Punkten untereinander per Los gepaart. ' +
-      'Gegner treffen nicht zweimal aufeinander, bei ungeradem Feld erhält der schwächste Spieler ein Freilos (2:0-Sätze, zählt als Sieg).</p>' +
-      '<div class="form-grid">' +
-      '<div><label for="tName">Turniername</label><input type="text" id="tName" placeholder="z. B. Vereinsturnier Sommersaison" value="' + esc(state.name) + '"></div>' +
-      '<div><label for="tRounds">Runden</label><input type="number" id="tRounds" min="1" max="15" value="' + state.roundsTotal + '"></div>' +
-      '<div><button id="btnStart" class="primary">Turnier starten</button></div>' +
+      'Gegner treffen nicht zweimal aufeinander, bei ungeradem Feld erhält der schwächste Spieler ein Freilos (3:0-Sätze, zählt als Sieg).</p>' +
+      '<div class="form-grid row g-3 align-items-end">' +
+      '<div class="col-12 col-md-8 col-xl-9"><label class="form-label" for="tName">Turniername</label><input type="text" class="form-control" id="tName" placeholder="z. B. Vereinsturnier Sommersaison" value="' + esc(state.name) + '"></div>' +
+      '<div class="col-12 col-md-4 col-xl-3"><label class="form-label" for="tRounds">Runden</label><input type="number" class="form-control" id="tRounds" min="1" max="15" value="' + state.roundsTotal + '"></div>' +
+      '<div class="col-12 col-md-auto"><button id="btnStart" class="btn btn-primary w-100">Turnier starten</button></div>' +
       '</div>' +
-      '<label for="tPlayers">Spieler (ein Name pro Zeile, Reihenfolge = Setzliste)</label>' +
-      '<textarea id="tPlayers" placeholder="Max Mustermann&#10;Erika Musterfrau&#10;...">' + esc((state.players || []).map((p) => p.name).join('\n')) + '</textarea>' +
-      '<p class="hint" style="margin-top:8px">Mindestens 3 Spieler. Empfohlene Rundenzahl: etwa die Hälfte der Spielerzahl (z. B. 5 Runden bei 8–12 Spielern).</p>' +
+      '<div class="mt-3"><label class="form-label" for="tPlayers">Spieler (ein Name pro Zeile, Reihenfolge = Setzliste)</label>' +
+      '<textarea class="form-control" id="tPlayers" rows="7" placeholder="Max Mustermann&#10;Erika Musterfrau&#10;...">' + esc((state.players || []).map((p) => p.name).join('\n')) + '</textarea></div>' +
+      '<p class="hint mb-0 mt-2">Mindestens 3 Spieler. Empfohlene Rundenzahl: etwa die Hälfte der Spielerzahl (z. B. 5 Runden bei 8–12 Spielern).</p>' +
       '</div>'
     );
   }
@@ -468,7 +469,7 @@
   function standingsTable(rows) {
     const body = rows
       .map((r) => {
-        const freilosBadge = r.freilos > 0 ? '<span class="badge-freilos">' + r.freilos + '× Freilos</span>' : '';
+        const freilosBadge = r.freilos > 0 ? '<span class="badge-freilos badge rounded-pill">' + r.freilos + '× Freilos</span>' : '';
         const rowClass = r.rank === 1 ? ' class="leader"' : '';
         return (
           '<tr' + rowClass + '>' +
@@ -484,7 +485,7 @@
       })
       .join('');
     return (
-      '<div class="table-scroll"><table><thead><tr>' +
+      '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
       '<th class="num">Pl.</th><th>Name</th><th class="num">Punkte</th><th class="num">Buchholz</th>' +
       '<th class="num">Sätze</th><th class="num">Siege</th><th class="num">Niederl.</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>'
@@ -528,7 +529,7 @@
         ? 'Runde ' + r + ' (läuft)'
         : 'Runde ' + r;
       html += '<div class="history-round"><h3>' + label + '</h3>' +
-        '<div class="table-scroll"><table><thead><tr><th></th><th>Spieler 1</th><th></th><th>Spieler 2</th><th>Ergebnis</th></tr></thead>' +
+        '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr><th></th><th>Spieler 1</th><th></th><th>Spieler 2</th><th>Ergebnis</th></tr></thead>' +
         '<tbody>' + matchTableRows(r, !isReadOnly() && (!state.finished || r !== state.currentRound)) + '</tbody></table></div></div>';
     }
     html += '</div>';
@@ -549,14 +550,14 @@
     if (!multiuserRole) {
       el.hidden = true;
       el.textContent = '';
-      el.className = 'connection-status';
+      el.className = 'connection-status badge rounded-pill';
       return;
     }
     el.hidden = false;
     if (multiuserRole === 'host') {
       const pending = multiuserPeers.pending > 0 ? ' · ' + multiuserPeers.pending + ' Kopplung aktiv' : '';
       el.textContent = 'Host · ' + multiuserPeers.connected + ' Zuschauer live' + pending;
-      el.className = 'connection-status ' + (multiuserPeers.connected > 0 ? 'connected' : 'pending');
+      el.className = 'connection-status badge rounded-pill ' + (multiuserPeers.connected > 0 ? 'connected' : 'pending');
       return;
     }
     const status = guestConnected
@@ -565,7 +566,7 @@
         ? 'Verbindung getrennt · letzter Stand'
         : guestAnswerCode ? 'Antwortcode bereit · warte auf Host' : 'Zuschauer · nicht verbunden';
     el.textContent = status;
-    el.className = 'connection-status ' + (guestConnected ? 'connected' : 'pending');
+    el.className = 'connection-status badge rounded-pill ' + (guestConnected ? 'connected' : 'pending');
   }
 
   function renderMultiuser() {
@@ -575,8 +576,8 @@
         '<div class="card"><h2>Multiuser · serverlos</h2>' +
         '<p class="hint">Verbinde das Erfassungsgerät direkt mit den Handys. Die Turnierdaten laufen per WebRTC von Gerät zu Gerät; ein Account oder Signaling-Server ist nicht nötig.</p>' +
         '<div class="role-actions">' +
-        '<button id="btnHostMode" class="primary">Turnier teilen (Host)</button>' +
-        '<button id="btnGuestMode">Als Zuschauer verbinden</button>' +
+        '<button id="btnHostMode" class="btn btn-primary">Turnier teilen (Host)</button>' +
+        '<button id="btnGuestMode" class="btn btn-outline-primary">Als Zuschauer verbinden</button>' +
         '</div></div>' +
         '<div class="card"><h2>So funktioniert die Kopplung</h2>' +
         '<ol class="steps"><li>Am Host ein Turnier starten und „Turnier teilen“ wählen.</li>' +
@@ -598,27 +599,27 @@
     const inviteDisabled = multiuserBusy || pendingInvite ? ' disabled' : '';
     let html =
       '<div class="card"><div class="panel-heading"><h2>Host · zentrale Erfassung</h2>' +
-      '<span class="read-only-badge">Nur du änderst Ergebnisse</span></div>' +
+      '<span class="read-only-badge badge rounded-pill">Nur du änderst Ergebnisse</span></div>' +
       '<p class="hint">Die Ergebnisse werden nach jeder Änderung an alle verbundenen Zuschauer gesendet.</p>' +
       '<p class="connection-line"><strong>' + multiuserPeers.connected + '</strong> Zuschauer verbunden' +
       (multiuserPeers.pending ? ' · ' + multiuserPeers.pending + ' Kopplung(en) aktiv' : '') + '</p>' +
       '<div class="role-actions">' +
-      '<button id="btnNewInvite" class="primary"' + inviteDisabled + '>' +
+      '<button id="btnNewInvite" class="btn btn-primary"' + inviteDisabled + '>' +
       (multiuserBusy ? 'Code wird erstellt …' : pendingInvite ? 'Kopplung aktiv' : 'Handy koppeln') + '</button>' +
-      '<button id="btnLeaveMultiuser">Multiuser beenden</button></div></div>';
+      '<button id="btnLeaveMultiuser" class="btn btn-outline-secondary">Multiuser beenden</button></div></div>';
     if (pendingInvite) {
       html +=
         '<div class="card"><h2>Handy koppeln</h2>' +
         '<ol class="steps"><li>Offer-Code kopieren und auf dem Handy in „Als Zuschauer verbinden“ einfügen.</li>' +
         '<li>Den dort erstellten Antwortcode zurückholen und hier einfügen.</li></ol>' +
-        '<label for="offerCode">Offer-Code für dieses Handy</label>' +
-        '<textarea class="signal-code" autocapitalize="off" autocomplete="off" spellcheck="false" id="offerCode" readonly>' + esc(pendingInvite.code) + '</textarea>' +
-        '<div class="role-actions"><button data-copy-target="offerCode">Offer-Code kopieren</button></div>' +
-        '<label for="answerInput">Antwortcode vom Handy</label>' +
-        '<textarea class="signal-code" autocapitalize="off" autocomplete="off" spellcheck="false" id="answerInput" placeholder="Antwortcode hier einfügen"></textarea>' +
+        '<label class="form-label" for="offerCode">Offer-Code für dieses Handy</label>' +
+        '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="offerCode" readonly>' + esc(pendingInvite.code) + '</textarea>' +
+        '<div class="role-actions"><button data-copy-target="offerCode" class="btn btn-outline-secondary">Offer-Code kopieren</button></div>' +
+        '<label class="form-label" for="answerInput">Antwortcode vom Handy</label>' +
+        '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="answerInput" placeholder="Antwortcode hier einfügen"></textarea>' +
         '<div class="role-actions">' +
-        '<button id="btnAcceptAnswer" class="primary"' + busy + '>Antwortcode übernehmen</button>' +
-        '<button id="btnCancelInvite">Kopplung abbrechen</button></div></div>';
+        '<button id="btnAcceptAnswer" class="btn btn-primary"' + busy + '>Antwortcode übernehmen</button>' +
+        '<button id="btnCancelInvite" class="btn btn-outline-secondary">Kopplung abbrechen</button></div></div>';
     } else {
       html +=
         '<div class="card"><h2>Nächstes Handy</h2>' +
@@ -635,10 +636,10 @@
         : guestAnswerCode ? 'Antwortcode erstellt · der Host muss ihn noch übernehmen.' : 'Noch nicht mit einem Host verbunden.';
     let html =
       '<div class="card"><div class="panel-heading"><h2>Zuschauer · Live auf dem Handy</h2>' +
-      '<span class="read-only-badge">Nur ansehen</span></div>' +
+      '<span class="read-only-badge badge rounded-pill">Nur ansehen</span></div>' +
       '<p class="hint">Du kannst Runde, Tabelle und Verlauf verfolgen, aber keine Ergebnisse oder Spieler ändern.</p>' +
       '<p class="connection-line">' + status + '</p>' +
-      '<div class="role-actions"><button id="btnLeaveMultiuser">Zurück zum lokalen Modus</button></div></div>';
+      '<div class="role-actions"><button id="btnLeaveMultiuser" class="btn btn-outline-secondary">Zurück zum lokalen Modus</button></div></div>';
     if (guestHasState) {
       html += guestConnected
         ? '<div class="card"><h2>Live-Ansicht aktiv</h2><p class="hint">Wechsle oben zu „Turnier“, „Tabelle“ oder „Verlauf“. Neue Host-Daten werden automatisch übernommen.</p></div>'
@@ -647,16 +648,16 @@
       html +=
         '<div class="card"><h2>Antwortcode an den Host übertragen</h2>' +
         '<p class="hint">Diesen Code kopieren und am Host in das Feld „Antwortcode vom Handy“ einfügen. Die Verbindung wird danach automatisch aufgebaut.</p>' +
-        '<label for="answerCode">Dein Antwortcode</label>' +
-        '<textarea class="signal-code" autocapitalize="off" autocomplete="off" spellcheck="false" id="answerCode" readonly>' + esc(guestAnswerCode) + '</textarea>' +
-        '<div class="role-actions"><button data-copy-target="answerCode">Antwortcode kopieren</button></div></div>';
+        '<label class="form-label" for="answerCode">Dein Antwortcode</label>' +
+        '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="answerCode" readonly>' + esc(guestAnswerCode) + '</textarea>' +
+        '<div class="role-actions"><button data-copy-target="answerCode" class="btn btn-outline-secondary">Antwortcode kopieren</button></div></div>';
     } else {
       html +=
         '<div class="card"><h2>Mit dem Host koppeln</h2>' +
         '<p class="hint">Den Offer-Code vom Host hier einfügen. Danach entsteht ein Antwortcode, den du zurück an den Host gibst.</p>' +
-        '<label for="offerInput">Offer-Code vom Host</label>' +
-        '<textarea class="signal-code" autocapitalize="off" autocomplete="off" spellcheck="false" id="offerInput" placeholder="Offer-Code hier einfügen"></textarea>' +
-        '<div class="role-actions"><button id="btnJoin" class="primary"' + (multiuserBusy ? ' disabled' : '') + '>' +
+        '<label class="form-label" for="offerInput">Offer-Code vom Host</label>' +
+        '<textarea class="signal-code form-control" autocapitalize="off" autocomplete="off" spellcheck="false" id="offerInput" placeholder="Offer-Code hier einfügen"></textarea>' +
+        '<div class="role-actions"><button id="btnJoin" class="btn btn-primary"' + (multiuserBusy ? ' disabled' : '') + '>' +
         (multiuserBusy ? 'Antwortcode wird erstellt …' : 'Antwortcode erstellen') + '</button></div></div>';
     }
     el.innerHTML = html;
