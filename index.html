@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tischtennis-Turnier · Berliner System</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <h1>🏓 Tischtennis-Turnier</h1>
+      <span class="subtitle">Berliner System</span>
+    </div>
+    <div id="tournamentMeta" class="meta"></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="turnier" class="tab active">Turnier</button>
+      <button data-tab="tabelle" class="tab">Tabelle</button>
+      <button data-tab="verlauf" class="tab">Verlauf</button>
+    </nav>
+    <div class="actions">
+      <button id="btnExport" title="Turnier als JSON sichern">Export</button>
+      <button id="btnImport" title="Turnier aus JSON laden">Import</button>
+      <button id="btnCsv" title="Tabelle als CSV exportieren">CSV</button>
+      <button id="btnPrint" title="Aktuelle Ansicht drucken">Drucken</button>
+      <button id="btnReset" class="danger" title="Turnier zurücksetzen">Neu</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-turnier"></section>
+    <section id="tab-tabelle" hidden></section>
+    <section id="tab-verlauf" hidden></section>
+  </main>
+
+  <div id="toast" class="toast no-print" hidden></div>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+  <script src="js/berliner.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

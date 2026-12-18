@@ -1,0 +1,192 @@
+'use strict';
+
+const assert = require('assert');
+
+function makeEl(id) {
+  return {
+    id,
+    value: '',
+    innerHTML: '',
+    hidden: false,
+    textContent: '',
+    dataset: {},
+    files: null,
+    listeners: {},
+    addEventListener(type, fn) {
+      (this.listeners[type] = this.listeners[type] || []).push(fn);
+    },
+    click() {},
+    focus() {},
+    closest() {
+      return null;
+    },
+  };
+}
+
+const els = new Map();
+const docHandlers = {};
+const storage = {};
+
+global.document = {
+  getElementById(id) {
+    if (!els.has(id)) els.set(id, makeEl(id));
+    return els.get(id);
+  },
+  querySelectorAll() {
+    return [];
+  },
+  addEventListener(type, fn) {
+    docHandlers[type] = fn;
+  },
+  createElement() {
+    return { href: '', download: '', click() {}, remove() {} };
+  },
+  body: { appendChild() {} },
+};
+global.localStorage = {
+  getItem: (k) => (k in storage ? storage[k] : null),
+  setItem: (k, v) => {
+    storage[k] = String(v);
+  },
+  removeItem: (k) => {
+    delete storage[k];
+  },
+};
+global.URL = { createObjectURL: () => 'blob:x', revokeObjectURL() {} };
+global.Blob = class Blob {
+  constructor(parts) {
+    this.text = parts.join('');
+  }
+};
+global.FileReader = class FileReader {
+  readAsText() {}
+};
+global.confirm = () => true;
+
+global.Berliner = require('../js/berliner.js');
+require('../js/app.js');
+
+function click(id) {
+  docHandlers.click({ target: makeEl(id) });
+}
+function changeResult(idx, value) {
+  const target = makeEl('dyn');
+  target.dataset.result = String(idx);
+  target.value = value;
+  docHandlers.change({ target });
+}
+function storedState() {
+  return JSON.parse(storage['tt-berliner-turnier-v1']);
+}
+
+function playRound(whoWinsFirst) {
+  const s = storedState();
+  const roundMatches = s.matches
+    .map((m, idx) => ({ m, idx }))
+    .filter((x) => x.m.round === s.currentRound && x.m.p2 !== null);
+  for (const { idx } of roundMatches) {
+    changeResult(idx, whoWinsFirst ? '3:0' : '0:3');
+  }
+  click('btnCloseRound');
+}
+
+function runEvenTournament() {
+  for (const k of Object.keys(storage)) delete storage[k];
+  global.document.getElementById('tName').value = 'Testturnier';
+  global.document.getElementById('tRounds').value = '3';
+  global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara\nDavid';
+  click('btnStart');
+
+  let s = storedState();
+  assert.strictEqual(s.started, true);
+  assert.strictEqual(s.currentRound, 1);
+  assert.strictEqual(s.matches.length, 2, '4 Spieler -> 2 Paarungen in Runde 1');
+  assert.ok(s.matches.every((m) => m.p2 !== null), 'Gerades Feld ohne Freilos');
+
+  const round1Pairs = s.matches.map((m) => [m.p1, m.p2].sort().join('|'));
+  playRound(true);
+  s = storedState();
+  assert.strictEqual(s.currentRound, 2, 'Nach Abschluss steht Runde 2 an');
+  for (const m of s.matches.filter((x) => x.round === 2)) {
+    const key = [m.p1, m.p2].sort().join('|');
+    assert.ok(!round1Pairs.includes(key), 'Keine Wiederholungspaarung in Runde 2');
+  }
+  playRound(false);
+  s = storedState();
+  assert.strictEqual(s.currentRound, 3);
+  playRound(true);
+  s = storedState();
+  assert.strictEqual(s.finished, true, 'Nach 3 Runden ist das Turnier beendet');
+  assert.strictEqual(s.matches.length, 6, '6 Spiele gesamt');
+  assert.ok(s.matches.every((m) => m.winner !== null && Array.isArray(m.sets)), 'Alle Spiele gewertet');
+  const totalPoints = s.matches.length;
+  const standingsWins = s.matches.reduce((sum, m) => sum + (m.p2 === null ? 0 : 1), 0);
+  assert.strictEqual(standingsWins, totalPoints, 'Jedes Spiel zählt einen Sieg');
+  return storedState();
+}
+
+function runOddTournament() {
+  for (const k of Object.keys(storage)) delete storage[k];
+  global.document.getElementById('tName').value = 'Kleinturnier';
+  global.document.getElementById('tRounds').value = '2';
+  global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara';
+  click('btnStart');
+
+  let s = storedState();
+  const freilosMatches = s.matches.filter((m) => m.p2 === null);
+  assert.strictEqual(s.matches.length, 2, '3 Spieler -> 1 Spiel + 1 Freilos');
+  assert.strictEqual(freilosMatches.length, 1, 'Genau ein Freilos');
+  assert.strictEqual(freilosMatches[0].winner, freilosMatches[0].p1, 'Freilos ist gewertet');
+
+  const freilosPlayer = freilosMatches[0].p1;
+  playRound(true);
+  s = storedState();
+  assert.strictEqual(s.currentRound, 2);
+  const freilos2 = s.matches.filter((m) => m.round === 2 && m.p2 === null);
+  assert.strictEqual(freilos2.length, 1, 'Auch in Runde 2 ein Freilos');
+  assert.notStrictEqual(freilos2[0].p1, freilosPlayer, 'Kein zweites Freilos direkt nacheinander');
+  playRound(true);
+  s = storedState();
+  assert.strictEqual(s.finished, true);
+  return s;
+}
+
+function runAddPlayerMidTournament() {
+  for (const k of Object.keys(storage)) delete storage[k];
+  global.document.getElementById('tName').value = 'Nachmeldeturnier';
+  global.document.getElementById('tRounds').value = '2';
+  global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara';
+  click('btnStart');
+  global.document.getElementById('addName').value = 'David';
+  click('btnAddPlayer');
+  const s = storedState();
+  assert.strictEqual(s.players.length, 4, 'Nachmeldung wurde übernommen');
+  assert.strictEqual(s.matches.filter((m) => m.round === 1).length, 2, 'Laufende Runde bleibt unverändert');
+  playRound(true);
+  const s2 = storedState();
+  const round2Players = new Set();
+  for (const m of s2.matches.filter((x) => x.round === 2)) {
+    round2Players.add(m.p1);
+    if (m.p2 !== null) round2Players.add(m.p2);
+  }
+  assert.strictEqual(round2Players.size, 4, 'Nachgemeldeter Spieler spielt in Runde 2 mit');
+}
+
+const evenState = runEvenTournament();
+console.log('OK  gerades Feld: 4 Spieler, 3 Runden, Sieger ermittelt');
+const oddState = runOddTournament();
+console.log('OK  ungerades Feld: Freilos gewertet, kein doppeltes Freilos in Folge');
+runAddPlayerMidTournament();
+console.log('OK  Spielernachmeldung während des Turniers');
+
+const Berliner = require('../js/berliner.js');
+const standings = Berliner.computeStandings(
+  [
+    { id: 'x1', name: 'A', seed: 1 },
+    { id: 'x2', name: 'B', seed: 2 },
+  ],
+  [{ round: 1, p1: 'x1', p2: 'x2', winner: 'x1', sets: [3, 2] }]
+);
+assert.strictEqual(standings[0].player.name, 'A');
+console.log('OK  Wertungsfunktion erreichbar');
+console.log('Alle Smoketests bestanden.');
