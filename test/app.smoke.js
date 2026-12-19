@@ -65,6 +65,11 @@ global.confirm = () => true;
 
 global.Berliner = require('../js/berliner.js');
 global.Formats = require('../js/formats.js');
+global.Knockout = require('../js/knockout.js');
+global.Groups = require('../js/groups.js');
+global.Swiss = require('../js/swiss.js');
+global.Ladder = require('../js/ladder.js');
+global.Doubles = require('../js/doubles.js');
 global.QrView = require('../js/qr-view.js');
 require('../js/app.js');
 
