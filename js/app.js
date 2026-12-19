@@ -15,12 +15,18 @@
     version: 1,
     name: '',
     format: 'berliner',
+    formatOptions: {},
     roundsTotal: 5,
     started: false,
     finished: false,
     players: [],
+    teams: [],
     matches: [],
     currentRound: 0,
+    phase: 'main',
+    groups: null,
+    bracket: null,
+    ladder: null,
   });
 
   let state = load();
@@ -406,7 +412,15 @@
   }
 
   function playerById(id) {
+    if (state.format === Formats.DOUBLES) {
+      const team = state.teams.find((t) => t.id === id);
+      return team || { id, name: '?' };
+    }
     return state.players.find((p) => p.id === id) || { id, name: '?' };
+  }
+
+  function activeEntities() {
+    return state.format === Formats.DOUBLES ? state.teams : state.players;
   }
 
   function makeId() {
@@ -414,7 +428,30 @@
   }
 
   function standings() {
-    return Berliner.computeStandings(state.players, state.matches);
+    switch (state.format) {
+      case Formats.SWISS:
+        return globalThis.Swiss.computeSwissStandings(state.players, state.matches);
+      case Formats.SINGLE_ELIMINATION:
+      case Formats.DOUBLE_ELIMINATION:
+        return globalThis.Knockout.computeKnockoutStandings(state.players, state.matches, state.format);
+      case Formats.GROUPS_KNOCKOUT:
+      case Formats.GROUP_MEDALS:
+      case Formats.GIANT_RR_BRACKETS:
+      case Formats.GIANT_RR_GROUPS:
+        if (state.groups && state.groups.groups) {
+          return globalThis.Groups.computeOverallStandings(state.groups, state.matches);
+        }
+        return Berliner.computeStandings(state.players, state.matches);
+      case Formats.LADDER:
+        if (state.ladder) {
+          return globalThis.Ladder.computeLadderStandings(state.ladder);
+        }
+        return [];
+      case Formats.DOUBLES:
+        return globalThis.Doubles.computeTeamStandings(state.teams, state.matches);
+      default:
+        return Berliner.computeStandings(state.players, state.matches);
+    }
   }
 
   function roundMatches(round) {
@@ -428,29 +465,478 @@
   }
 
   function roundComplete(round) {
-    return roundMatches(round).every((x) => isMatchComplete(x.m));
+    const matches = roundMatches(round);
+    if (matches.length === 0) return false;
+    return matches.every((x) => isMatchComplete(x.m) || x.m.pending === true);
+  }
+
+  function playableRoundComplete(round) {
+    const matches = roundMatches(round).filter((x) => !x.m.pending);
+    if (matches.length === 0) return false;
+    return matches.every((x) => isMatchComplete(x.m));
   }
 
   function generatePairings() {
-    const { pairs, freilosPlayer } = state.format === Formats.ROUND_ROBIN
-      ? Formats.createRoundRobinPairing(state.players, state.currentRound)
-      : Berliner.createPairing(state.players, state.matches);
+    switch (state.format) {
+      case Formats.ROUND_ROBIN:
+        generateRoundRobinPairings();
+        break;
+      case Formats.SWISS:
+        generateSwissPairings();
+        break;
+      case Formats.SINGLE_ELIMINATION:
+        generateSingleEliminationPairings();
+        break;
+      case Formats.DOUBLE_ELIMINATION:
+        generateDoubleEliminationPairings();
+        break;
+      case Formats.GROUPS_KNOCKOUT:
+      case Formats.GROUP_MEDALS:
+        generateGroupsPairings();
+        break;
+      case Formats.GIANT_RR_BRACKETS:
+      case Formats.GIANT_RR_GROUPS:
+        generateGiantRrPairings();
+        break;
+      case Formats.LADDER:
+        break;
+      case Formats.SINGLE_MATCH:
+        generateSingleMatchPairings();
+        break;
+      case Formats.DOUBLES:
+        generateDoublesPairings();
+        break;
+      default:
+        generateBerlinerPairings();
+    }
+    save();
+  }
+
+  function generateBerlinerPairings() {
+    const { pairs, freilosPlayer } = Berliner.createPairing(state.players, state.matches);
     for (const { p1, p2 } of pairs) {
       state.matches.push({ round: state.currentRound, p1: p1.id, p2: p2.id, winner: null, sets: null });
     }
     if (freilosPlayer) {
-      const roundRobin = state.format === Formats.ROUND_ROBIN;
-      const match = {
+      state.matches.push({
         round: state.currentRound,
         p1: freilosPlayer.id,
         p2: null,
-        winner: roundRobin ? null : freilosPlayer.id,
-        sets: roundRobin ? null : [3, 0],
-      };
-      if (roundRobin) match.bye = true;
-      state.matches.push(match);
+        winner: freilosPlayer.id,
+        sets: [3, 0],
+      });
     }
-    save();
+  }
+
+  function generateRoundRobinPairings() {
+    const { pairs, freilosPlayer } = Formats.createRoundRobinPairing(state.players, state.currentRound);
+    for (const { p1, p2 } of pairs) {
+      state.matches.push({ round: state.currentRound, p1: p1.id, p2: p2.id, winner: null, sets: null });
+    }
+    if (freilosPlayer) {
+      state.matches.push({
+        round: state.currentRound,
+        p1: freilosPlayer.id,
+        p2: null,
+        winner: null,
+        sets: null,
+        bye: true,
+      });
+    }
+  }
+
+  function generateSwissPairings() {
+    const { pairs, freilosPlayer } = globalThis.Swiss.createSwissPairing(state.players, state.matches);
+    for (const { p1, p2 } of pairs) {
+      state.matches.push({ round: state.currentRound, p1: p1.id, p2: p2.id, winner: null, sets: null });
+    }
+    if (freilosPlayer) {
+      state.matches.push({
+        round: state.currentRound,
+        p1: freilosPlayer.id,
+        p2: null,
+        winner: freilosPlayer.id,
+        sets: null,
+        bye: true,
+      });
+    }
+  }
+
+  function generateSingleEliminationPairings() {
+    if (state.currentRound === 1 && !state.bracket) {
+      const bracket = globalThis.Knockout.createSingleEliminationBracket(state.players, state.formatOptions);
+      state.bracket = bracket;
+      for (let r = 0; r < bracket.rounds.length; r++) {
+        for (const match of bracket.rounds[r]) {
+          if (match.p1 && match.p2) {
+            state.matches.push({
+              round: r + 1,
+              p1: match.p1.id,
+              p2: match.p2.id,
+              winner: match.bye ? match.winner : null,
+              sets: null,
+              bye: match.bye || false,
+              bracket: 'main',
+              bracketRound: r,
+              slot: match.slot,
+            });
+          } else if (match.bye) {
+            state.matches.push({
+              round: r + 1,
+              p1: match.p1.id,
+              p2: null,
+              winner: match.winner,
+              sets: null,
+              bye: true,
+              bracket: 'main',
+              bracketRound: r,
+              slot: match.slot,
+            });
+          } else {
+            state.matches.push({
+              round: r + 1,
+              p1: null,
+              p2: null,
+              winner: null,
+              sets: null,
+              pending: true,
+              bracket: 'main',
+              bracketRound: r,
+              slot: match.slot,
+            });
+          }
+        }
+      }
+      state.roundsTotal = bracket.totalRounds;
+    }
+    advanceBracket();
+  }
+
+  function generateDoubleEliminationPairings() {
+    if (state.currentRound === 1 && !state.bracket) {
+      const bracket = globalThis.Knockout.createDoubleEliminationBracket(state.players);
+      state.bracket = bracket;
+      for (let r = 0; r < bracket.winners.rounds.length; r++) {
+        for (const match of bracket.winners.rounds[r]) {
+          if (match.p1 && match.p2) {
+            state.matches.push({
+              round: r + 1,
+              p1: match.p1.id,
+              p2: match.p2.id,
+              winner: match.bye ? match.winner : null,
+              sets: null,
+              bye: match.bye || false,
+              bracket: 'winners',
+              bracketRound: r,
+              slot: match.slot,
+            });
+          } else if (match.bye) {
+            state.matches.push({
+              round: r + 1,
+              p1: match.p1.id,
+              p2: null,
+              winner: match.winner,
+              sets: null,
+              bye: true,
+              bracket: 'winners',
+              bracketRound: r,
+              slot: match.slot,
+            });
+          }
+        }
+      }
+      state.roundsTotal = bracket.winners.totalRounds + bracket.losers.totalRounds + 1;
+    }
+    advanceBracket();
+  }
+
+  function advanceBracket() {
+    if (!state.bracket) return;
+    if (state.format === Formats.SINGLE_ELIMINATION) {
+      advanceSingleEliminationBracket();
+    } else if (state.format === Formats.DOUBLE_ELIMINATION) {
+      advanceSingleEliminationBracket();
+    }
+  }
+
+  function advanceSingleEliminationBracket() {
+    if (!state.bracket || !state.bracket.rounds) return;
+    const bracket = state.bracket;
+    for (let r = 0; r < bracket.rounds.length - 1; r++) {
+      const currentMatches = state.matches.filter((m) => m.bracket === 'main' && m.bracketRound === r);
+      const nextMatches = state.matches.filter((m) => m.bracket === 'main' && m.bracketRound === r + 1);
+      for (const nextMatch of nextMatches) {
+        if (nextMatch.p1 && nextMatch.p2) continue;
+        const source1 = currentMatches.find((m) => m.slot === nextMatch.slot * 2);
+        const source2 = currentMatches.find((m) => m.slot === nextMatch.slot * 2 + 1);
+        const w1 = source1 ? getMatchWinner(source1) : null;
+        const w2 = source2 ? getMatchWinner(source2) : null;
+        if (w1 && !nextMatch.p1) {
+          nextMatch.p1 = w1;
+          nextMatch.pending = false;
+        }
+        if (w2 && !nextMatch.p2) {
+          nextMatch.p2 = w2;
+          nextMatch.pending = false;
+        }
+      }
+    }
+  }
+
+  function getMatchWinner(match) {
+    if (match.bye) return match.p1;
+    if (match.winner === null) return null;
+    return match.winner;
+  }
+
+  function generateGroupsPairings() {
+    if (state.currentRound === 1 && !state.groups) {
+      const groupStage = globalThis.Groups.createGroupStage(state.players, state.formatOptions);
+      state.groups = groupStage;
+      state.phase = 'group';
+      for (const group of groupStage.groups) {
+        for (const match of group.matches) {
+          state.matches.push({
+            round: match.round,
+            p1: match.p1,
+            p2: match.p2,
+            winner: null,
+            sets: null,
+            group: group.index,
+            bracket: 'group',
+          });
+        }
+      }
+      state.roundsTotal = groupStage.totalGroupRounds;
+      if (state.format === Formats.GROUPS_KNOCKOUT) {
+        const qualifiers = state.formatOptions.qualifiersPerGroup || 1;
+        const finalists = groupStage.groupCount * qualifiers;
+        state.roundsTotal += Math.ceil(Math.log2(Formats.nextPowerOfTwo(finalists)));
+      }
+      return;
+    }
+    if (state.format === Formats.GROUPS_KNOCKOUT && state.phase === 'finals') {
+      advanceFinalsBracket();
+    }
+  }
+
+  function generateFinalsFromGroups() {
+    const groupStandings = globalThis.Groups.computeAllGroupStandings(state.groups, state.matches);
+    const qualifiersPerGroup = state.formatOptions.qualifiersPerGroup || 1;
+    const qualifiers = globalThis.Groups.selectQualifiers(groupStandings, qualifiersPerGroup);
+    const bracket = globalThis.Knockout.createSingleEliminationBracket(qualifiers, state.formatOptions);
+    state.bracket = bracket;
+    const roundOffset = state.groups.totalGroupRounds;
+    for (let r = 0; r < bracket.rounds.length; r++) {
+      for (const match of bracket.rounds[r]) {
+        if (match.p1 && match.p2) {
+          state.matches.push({
+            round: roundOffset + r + 1,
+            p1: match.p1.id,
+            p2: match.p2.id,
+            winner: match.bye ? match.winner : null,
+            sets: null,
+            bye: match.bye || false,
+            bracket: 'finals',
+            bracketRound: r,
+            slot: match.slot,
+          });
+        } else if (match.bye) {
+          state.matches.push({
+            round: roundOffset + r + 1,
+            p1: match.p1.id,
+            p2: null,
+            winner: match.winner,
+            sets: null,
+            bye: true,
+            bracket: 'finals',
+            bracketRound: r,
+            slot: match.slot,
+          });
+        } else {
+          state.matches.push({
+            round: roundOffset + r + 1,
+            p1: null,
+            p2: null,
+            winner: null,
+            sets: null,
+            pending: true,
+            bracket: 'finals',
+            bracketRound: r,
+            slot: match.slot,
+          });
+        }
+      }
+    }
+    state.currentRound = roundOffset + 1;
+  }
+
+  function advanceFinalsBracket() {
+    if (!state.bracket || !state.bracket.rounds) return;
+    const bracket = state.bracket;
+    for (let r = 0; r < bracket.rounds.length - 1; r++) {
+      const currentMatches = state.matches.filter((m) => m.bracket === 'finals' && m.bracketRound === r);
+      const nextMatches = state.matches.filter((m) => m.bracket === 'finals' && m.bracketRound === r + 1);
+      for (const nextMatch of nextMatches) {
+        if (nextMatch.p1 && nextMatch.p2) continue;
+        const source1 = currentMatches.find((m) => m.slot === nextMatch.slot * 2);
+        const source2 = currentMatches.find((m) => m.slot === nextMatch.slot * 2 + 1);
+        const w1 = source1 ? getMatchWinner(source1) : null;
+        const w2 = source2 ? getMatchWinner(source2) : null;
+        if (w1 && !nextMatch.p1) {
+          nextMatch.p1 = w1;
+          nextMatch.pending = false;
+        }
+        if (w2 && !nextMatch.p2) {
+          nextMatch.p2 = w2;
+          nextMatch.pending = false;
+        }
+      }
+    }
+  }
+
+  function generateGiantRrPairings() {
+    if (state.currentRound === 1 && !state.groups) {
+      const poolRounds = state.players.length % 2 === 0 ? state.players.length - 1 : state.players.length;
+      state.formatOptions.poolRounds = poolRounds;
+      state.roundsTotal = poolRounds;
+      state.phase = 'pool';
+      state.groups = { type: 'pool', totalGroupRounds: poolRounds, groups: [] };
+    }
+    if (state.phase === 'pool') {
+      const { pairs, freilosPlayer } = Formats.createRoundRobinPairing(state.players, state.currentRound);
+      for (const { p1, p2 } of pairs) {
+        state.matches.push({
+          round: state.currentRound,
+          p1: p1.id,
+          p2: p2.id,
+          winner: null,
+          sets: null,
+          bracket: 'pool',
+        });
+      }
+      if (freilosPlayer) {
+        state.matches.push({
+          round: state.currentRound,
+          p1: freilosPlayer.id,
+          p2: null,
+          winner: null,
+          sets: null,
+          bye: true,
+          bracket: 'pool',
+        });
+      }
+    }
+  }
+
+  function generateTierPhase() {
+    const overallStandings = Berliner.computeStandings(state.players, state.matches);
+    const tierSize = state.formatOptions.tierSize || 4;
+    const tiers = globalThis.Groups.selectTierPlayers(overallStandings, tierSize);
+    const poolRounds = state.formatOptions.poolRounds;
+    let maxTierRounds = 0;
+    for (let t = 0; t < tiers.length; t++) {
+      const tierPlayers = tiers[t];
+      if (tierPlayers.length < 2) continue;
+      if (state.format === Formats.GIANT_RR_BRACKETS) {
+        const bracket = globalThis.Knockout.createSingleEliminationBracket(tierPlayers);
+        for (let r = 0; r < bracket.rounds.length; r++) {
+          for (const match of bracket.rounds[r]) {
+            if (match.p1 && match.p2) {
+              state.matches.push({
+                round: poolRounds + r + 1,
+                p1: match.p1.id,
+                p2: match.p2.id,
+                winner: match.bye ? match.winner : null,
+                sets: null,
+                bye: match.bye || false,
+                bracket: 'tier',
+                bracketRound: r,
+                slot: match.slot,
+                tier: t,
+              });
+            } else if (match.bye) {
+              state.matches.push({
+                round: poolRounds + r + 1,
+                p1: match.p1.id,
+                p2: null,
+                winner: match.winner,
+                sets: null,
+                bye: true,
+                bracket: 'tier',
+                bracketRound: r,
+                slot: match.slot,
+                tier: t,
+              });
+            }
+          }
+        }
+        maxTierRounds = Math.max(maxTierRounds, bracket.totalRounds);
+      } else {
+        const groupStage = globalThis.Groups.createGroupStage(tierPlayers, { groupCount: 1 });
+        for (const match of groupStage.groups[0].matches) {
+          state.matches.push({
+            round: poolRounds + match.round,
+            p1: match.p1,
+            p2: match.p2,
+            winner: null,
+            sets: null,
+            bracket: 'tier',
+            tier: t,
+          });
+        }
+        maxTierRounds = Math.max(maxTierRounds, groupStage.totalGroupRounds);
+      }
+    }
+    state.roundsTotal = poolRounds + maxTierRounds;
+    state.currentRound = poolRounds + 1;
+  }
+
+  function generateSingleMatchPairings() {
+    if (state.players.length >= 2) {
+      state.matches.push({
+        round: 1,
+        p1: state.players[0].id,
+        p2: state.players[1].id,
+        winner: null,
+        sets: null,
+      });
+      state.roundsTotal = 1;
+    }
+  }
+
+  function generateDoublesPairings() {
+    const baseFormat = state.formatOptions.baseFormat || Formats.ROUND_ROBIN;
+    if (baseFormat === Formats.ROUND_ROBIN) {
+      const { pairs, freilosPlayer } = Formats.createRoundRobinPairing(state.teams, state.currentRound);
+      for (const { p1, p2 } of pairs) {
+        state.matches.push({ round: state.currentRound, p1: p1.id, p2: p2.id, winner: null, sets: null });
+      }
+      if (freilosPlayer) {
+        state.matches.push({
+          round: state.currentRound,
+          p1: freilosPlayer.id,
+          p2: null,
+          winner: null,
+          sets: null,
+          bye: true,
+        });
+      }
+    } else {
+      const { pairs, freilosPlayer } = Berliner.createPairing(state.teams, state.matches);
+      for (const { p1, p2 } of pairs) {
+        state.matches.push({ round: state.currentRound, p1: p1.id, p2: p2.id, winner: null, sets: null });
+      }
+      if (freilosPlayer) {
+        state.matches.push({
+          round: state.currentRound,
+          p1: freilosPlayer.id,
+          p2: null,
+          winner: freilosPlayer.id,
+          sets: [3, 0],
+        });
+      }
+    }
   }
 
   function render() {
@@ -479,18 +965,25 @@
       return;
     }
     const name = state.name ? state.name + ' · ' : '';
-    const status = state.finished
-      ? 'beendet'
-      : 'Runde ' + state.currentRound + ' von ' + state.roundsTotal;
+    let status;
+    if (state.finished) {
+      status = 'beendet';
+    } else if (state.format === Formats.LADDER) {
+      status = 'laufend';
+    } else {
+      status = 'Runde ' + state.currentRound + ' von ' + state.roundsTotal;
+    }
+    const entityLabel = state.format === Formats.DOUBLES ? 'Teams' : 'Spieler';
     const role = multiuserRole === 'host'
       ? ' · Host'
       : isReadOnly()
         ? ' · Live, nur ansehen'
         : '';
-    el.textContent = name + status + ' · ' + state.players.length + ' Spieler' + role;
+    el.textContent = name + status + ' · ' + activeEntities().length + ' ' + entityLabel + role;
   }
 
   function scoreLabel(m) {
+    if (m.pending === true) return '—';
     if (m.bye === true) return 'Freilos';
     if (m.winner === null) return '';
     if (m.p2 === null) return 'Freilos';
@@ -502,6 +995,9 @@
   }
 
   function resultSelect(idx, m) {
+    if (m.pending === true) {
+      return '<span class="result-open">wartet auf Vorgänger</span>';
+    }
     if (m.p2 === null) {
       return '<span class="freilos-cell">' + (m.bye === true ? 'Freilos (pausiert)' : 'Freilos (3:0)') + '</span>';
     }
@@ -525,6 +1021,13 @@
     return roundMatches(round)
       .map((x, i) => {
         const { m, idx } = x;
+        if (m.pending === true) {
+          return (
+            '<tr class="match-row pending-row"><td class="table-no">Tisch ' + (i + 1) + '</td>' +
+            '<td class="player-name" colspan="3">wartet auf vorherige Runde</td>' +
+            '<td>' + resultSelect(idx, m) + '</td></tr>'
+          );
+        }
         if (m.p2 === null) {
           return (
             '<tr class="match-row"><td class="table-no">Tisch ' + (i + 1) + '</td>' +
@@ -534,15 +1037,32 @@
             '<td>' + (editable ? resultSelect(idx, m) : esc(resultText(m))) + '</td></tr>'
           );
         }
+        const groupLabel = m.group !== undefined ? '<span class="badge rounded-pill group-badge">Gruppe ' + String.fromCharCode(65 + m.group) + '</span> ' : '';
+        const bracketLabel = m.bracket && m.bracket !== 'main' && m.bracket !== 'group' && m.bracket !== 'pool'
+          ? '<span class="badge rounded-pill bracket-badge">' + bracketLabelText(m.bracket) + '</span> '
+          : '';
         return (
           '<tr class="match-row"><td class="table-no">Tisch ' + (i + 1) + '</td>' +
-          '<td class="player-name">' + esc(playerById(m.p1).name) + '</td>' +
+          '<td class="player-name">' + groupLabel + bracketLabel + esc(playerById(m.p1).name) + '</td>' +
           '<td class="vs">:</td>' +
           '<td class="player-name">' + esc(playerById(m.p2).name) + '</td>' +
           '<td>' + (editable ? resultSelect(idx, m) : esc(resultText(m))) + '</td></tr>'
         );
       })
       .join('');
+  }
+
+  function bracketLabelText(bracket) {
+    const labels = {
+      winners: 'Gewinner',
+      losers: 'Verlierer',
+      grandFinal: 'Finale',
+      finals: 'Finalrunde',
+      consolation: 'Trostrunde',
+      tier: 'Stufe',
+      ladder: 'Leiter',
+    };
+    return labels[bracket] || bracket;
   }
 
   function renderTurnier() {
@@ -557,17 +1077,23 @@
         : setupHtml();
       return;
     }
+
+    if (state.format === Formats.LADDER) {
+      renderLadderTurnier(el);
+      return;
+    }
+
     let html = '';
     if (state.finished) {
       const st = standings();
-      const champion = st[0] ? esc(st[0].player.name) : '';
+      const champion = st[0] ? esc((st[0].player || st[0].team || {}).name || '') : '';
       html +=
         '<div class="card winner-banner"><h2>🏆 Turnier beendet</h2>' +
         '<p class="hint">Turniersieger: <strong>' + champion + '</strong> — die Endtabelle findest du im Tab „Tabelle“.</p></div>';
     } else {
-      const done = roundMatches(state.currentRound).filter((x) => isMatchComplete(x.m)).length;
-      const total = roundMatches(state.currentRound).length;
-      const complete = done === total && total > 0;
+      const done = roundMatches(state.currentRound).filter((x) => isMatchComplete(x.m) && !x.m.pending).length;
+      const total = roundMatches(state.currentRound).filter((x) => !x.m.pending).length;
+      const complete = total > 0 && done === total;
       const isLast = state.currentRound === state.roundsTotal;
       const closeControl = isReadOnly()
         ? '<span class="read-only-badge badge rounded-pill">Nur ansehen</span>'
@@ -577,9 +1103,10 @@
       const hint = isReadOnly()
         ? 'Die Ergebnisse werden vom Host live übertragen.'
         : 'Ergebnis eintragen: 3:0–3:2 = Sieg Spieler 1, 0:3–2:3 = Sieg Spieler 2.';
+      const phaseLabel = state.phase && state.phase !== 'main' ? ' · ' + phaseLabelText(state.phase) : '';
       html +=
         '<div class="card"><div class="round-nav">' +
-        '<span class="round-title">Runde ' + state.currentRound + ' von ' + state.roundsTotal + '</span>' +
+        '<span class="round-title">Runde ' + state.currentRound + ' von ' + state.roundsTotal + phaseLabel + '</span>' +
         '<span class="progress">' + done + ' von ' + total + ' Spielen eingetragen</span>' +
         closeControl + '</div>' +
         '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr><th></th><th>Spieler 1</th><th></th><th>Spieler 2</th><th>Ergebnis</th></tr></thead>' +
@@ -587,7 +1114,8 @@
         '<p class="hint" style="margin-top:12px">' + hint + '</p>' +
         '</div>';
     }
-    if (!state.finished && !isReadOnly() && state.format === Formats.BERLINER) {
+
+    if (!state.finished && !isReadOnly() && Formats.supportsLateJoin(state.format)) {
       html +=
         '<div class="card"><h2>Spieler nachmelden</h2>' +
         '<p class="hint">Neue Spieler starten mit 0 Punkten und spielen ab der nächsten Runde mit.</p>' +
@@ -596,14 +1124,77 @@
         '<input type="text" class="form-control" id="addName" placeholder="Vor- und Nachname"></div>' +
         '<div class="col-12 col-sm-4 col-md-auto"><button id="btnAddPlayer" class="btn btn-primary w-100">Hinzufügen</button></div></div></div>';
     }
+
+    if (state.groups && state.groups.groups && state.groups.groups.length > 0) {
+      html += renderGroupTables();
+    }
+
     html += '<div class="card"><h2>Aktuelle Tabelle</h2>' + standingsTable(standings()) + '</div>';
     el.innerHTML = html;
   }
 
+  function phaseLabelText(phase) {
+    const labels = {
+      group: 'Gruppenphase',
+      finals: 'Finalrunde',
+      pool: 'Vorrunde',
+      tier: 'Finalrunde',
+    };
+    return labels[phase] || phase;
+  }
+
+  function renderGroupTables() {
+    if (!state.groups || !state.groups.groups) return '';
+    let html = '<div class="card"><h2>Gruppen</h2><div class="row g-3">';
+    for (const group of state.groups.groups) {
+      const groupStandings = globalThis.Groups.computeGroupStandings(group, state.matches);
+      html += '<div class="col-12 col-md-6 col-xl-4"><div class="card h-100"><h3>Gruppe ' + group.name + '</h3>';
+      html += '<div class="table-scroll table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr><th>Pl.</th><th>Name</th><th class="num">Pkt</th><th class="num">Sätze</th></tr></thead><tbody>';
+      for (const row of groupStandings) {
+        html += '<tr><td>' + row.rank + '</td><td>' + esc(row.player.name) + '</td><td class="num">' + row.matchPoints + '</td><td class="num">' + row.setsWon + ':' + row.setsLost + '</td></tr>';
+      }
+      html += '</tbody></table></div></div></div>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  function renderLadderTurnier(el) {
+    if (!state.ladder) {
+      state.ladder = globalThis.Ladder.createLadder(state.players);
+    }
+    const ladderStandings = globalThis.Ladder.computeLadderStandings(state.ladder);
+    let html = '<div class="card"><h2>Leiter</h2>' +
+      '<p class="hint">Fordere einen Spieler in deiner Nähe heraus. Der Gewinner tauscht bei einem Sieg den Platz mit dem Verlierer (Kings Table).</p>';
+    html += '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr><th class="num">Pos.</th><th>Name</th><th class="num">Siege</th><th class="num">Niederl.</th><th class="num">Serie</th></tr></thead><tbody>';
+    for (const row of ladderStandings) {
+      const streakBadge = row.streak > 0
+        ? '<span class="badge rounded-pill bg-success">' + row.streak + '× Sieg</span>'
+        : row.streak < 0
+          ? '<span class="badge rounded-pill bg-danger">' + Math.abs(row.streak) + '× Niederl.</span>'
+          : '';
+      html += '<tr><td class="num"><strong>' + row.position + '</strong></td><td>' + esc(row.player.name) + '</td><td class="num">' + row.wins + '</td><td class="num">' + row.losses + '</td><td class="num">' + streakBadge + '</td></tr>';
+    }
+    html += '</tbody></table></div></div>';
+
+    if (!isReadOnly() && !state.finished) {
+      html += '<div class="card"><h2>Ergebnis eintragen</h2>' +
+        '<div class="row g-3 align-items-end">' +
+        '<div class="col-12 col-md-4"><label class="form-label" for="ladderWinner">Sieger</label><select class="form-select" id="ladderWinner">' +
+        state.players.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') +
+        '</select></div>' +
+        '<div class="col-12 col-md-4"><label class="form-label" for="ladderLoser">Verlierer</label><select class="form-select" id="ladderLoser">' +
+        state.players.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') +
+        '</select></div>' +
+        '<div class="col-12 col-md-4"><button id="btnRecordLadder" class="btn btn-primary w-100">Ergebnis eintragen</button></div>' +
+        '</div></div>';
+    }
+
+    el.innerHTML = html;
+  }
+
   function formatDescription(format) {
-    return format === Formats.ROUND_ROBIN
-      ? 'Alle spielen genau einmal gegeneinander. Bei ungerader Spielerzahl pausiert pro Runde ein Spieler; dieses Freilos gibt keine Punkte. Die Rundenzahl wird automatisch berechnet.'
-      : 'Nach jeder Runde werden Spieler mit gleichen Punkten untereinander per Los gepaart. Gegner treffen nicht zweimal aufeinander; ein Freilos zählt als Sieg. Spieler können während des Turniers nachgemeldet werden.';
+    return Formats.description(format);
   }
 
   function formatHelperHtml() {
@@ -620,22 +1211,71 @@
     );
   }
 
+  function formatOptionsHtml(format) {
+    switch (format) {
+      case Formats.SINGLE_ELIMINATION:
+        return (
+          '<div class="col-12 col-md-6 col-xl-4 format-opt"><label class="form-check-label" for="optConsolation">' +
+          '<input type="checkbox" class="form-check-input" id="optConsolation"> Trostrunde für Erstrunden-Verlierer</label></div>'
+        );
+      case Formats.GROUPS_KNOCKOUT:
+        return (
+          '<div class="col-6 col-md-3 format-opt"><label class="form-label" for="optGroupCount">Gruppen (auto = leer)</label>' +
+          '<input type="number" class="form-control" id="optGroupCount" min="2" max="8" placeholder="auto"></div>' +
+          '<div class="col-6 col-md-3 format-opt"><label class="form-label" for="optQualifiers">Qualifikanten/Gruppe</label>' +
+          '<select class="form-select" id="optQualifiers"><option value="1">1 (Gruppensieger)</option><option value="2">2 (Sieger + Zweiter)</option></select></div>' +
+          '<div class="col-6 col-md-3 format-opt"><label class="form-label" for="optSeeding">Setzliste</label>' +
+          '<select class="form-select" id="optSeeding"><option value="snake">Schlange</option><option value="rank">Nach Rang</option><option value="random">Zufall</option></select></div>'
+        );
+      case Formats.GROUP_MEDALS:
+        return (
+          '<div class="col-6 col-md-3 format-opt"><label class="form-label" for="optGroupCount">Gruppen (auto = leer)</label>' +
+          '<input type="number" class="form-control" id="optGroupCount" min="2" max="8" placeholder="auto"></div>' +
+          '<div class="col-6 col-md-3 format-opt"><label class="form-label" for="optSeeding">Setzliste</label>' +
+          '<select class="form-select" id="optSeeding"><option value="snake">Schlange</option><option value="rank">Nach Rang</option><option value="random">Zufall</option></select></div>'
+        );
+      case Formats.GIANT_RR_BRACKETS:
+      case Formats.GIANT_RR_GROUPS:
+        return (
+          '<div class="col-6 col-md-3 format-opt"><label class="form-label" for="optTierSize">Stufengröße</label>' +
+          '<input type="number" class="form-control" id="optTierSize" min="2" max="8" value="4"></div>'
+        );
+      case Formats.DOUBLES:
+        return (
+          '<div class="col-12 col-md-6 format-opt"><label class="form-label" for="optBaseFormat">Zugrundeliegendes Format</label>' +
+          '<select class="form-select" id="optBaseFormat"><option value="roundRobin">Jeder gegen jeden</option><option value="berliner">Berliner System</option></select></div>'
+        );
+      default:
+        return '';
+    }
+  }
+
   function setupHtml() {
-    const berlinerSelected = state.format === Formats.BERLINER ? ' selected' : '';
-    const roundRobinSelected = state.format === Formats.ROUND_ROBIN ? ' selected' : '';
+    const formatOptions = Formats.ALL_FORMATS.map((f) =>
+      '<option value="' + f + '"' + (state.format === f ? ' selected' : '') + '>' + Formats.label(f) + '</option>'
+    ).join('');
+    const needsRounds = Formats.hasFixedRounds(state.format) && state.format !== Formats.ROUND_ROBIN;
+    const isDoubles = state.format === Formats.DOUBLES;
+    const playerLabel = isDoubles ? 'Teams (ein Team pro Zeile, Spieler mit = getrennt)' : 'Spieler (ein Name pro Zeile, Reihenfolge = Setzliste)';
+    const playerPlaceholder = isDoubles ? 'Anna Müller=Berta Schmidt&#10;Clara Neu=David Alt&#10;...' : 'Max Mustermann&#10;Erika Musterfrau&#10;...';
+    const playerValue = isDoubles
+      ? esc((state.teams || []).map((t) => t.players.map((p) => p.name).join('=')).join('\n'))
+      : esc((state.players || []).map((p) => p.name).join('\n'));
+
     return (
       formatHelperHtml() +
       '<div class="card"><h2>Turnier anlegen</h2>' +
       '<div class="form-grid row g-3 align-items-end">' +
       '<div class="col-12"><label class="form-label" for="tName">Turniername</label><input type="text" class="form-control" id="tName" placeholder="z. B. Vereinsturnier Sommersaison" value="' + esc(state.name) + '"></div>' +
-      '<div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="tFormat">Format</label><select class="form-select" id="tFormat"><option value="berliner"' + berlinerSelected + '>Berliner System</option><option value="roundRobin"' + roundRobinSelected + '>Jeder gegen jeden</option></select></div>' +
-      '<div class="col-12 col-md-6 col-xl-4" id="tRoundsGroup"' + (state.format === Formats.ROUND_ROBIN ? ' hidden' : '') + '><label class="form-label" for="tRounds">Runden</label><input type="number" class="form-control" id="tRounds" min="1" max="15" value="' + state.roundsTotal + '"></div>' +
+      '<div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="tFormat">Format</label><select class="form-select" id="tFormat">' + formatOptions + '</select></div>' +
+      '<div class="col-12 col-md-6 col-xl-4" id="tRoundsGroup"' + (needsRounds ? '' : ' hidden') + '><label class="form-label" for="tRounds">Runden</label><input type="number" class="form-control" id="tRounds" min="1" max="30" value="' + state.roundsTotal + '"></div>' +
+      '<div id="formatOptionsContainer" class="contents">' + formatOptionsHtml(state.format) + '</div>' +
       '<div class="col-12 col-md-auto"><button id="btnStart" class="btn btn-primary w-100">Turnier starten</button></div>' +
       '</div>' +
       '<p id="tFormatDescription" class="hint mt-3">' + formatDescription(state.format) + '</p>' +
-      '<div class="mt-3"><label class="form-label" for="tPlayers">Spieler (ein Name pro Zeile, Reihenfolge = Setzliste)</label>' +
-      '<textarea class="form-control" id="tPlayers" rows="7" placeholder="Max Mustermann&#10;Erika Musterfrau&#10;...">' + esc((state.players || []).map((p) => p.name).join('\n')) + '</textarea></div>' +
-      '<p class="hint mb-0 mt-2">Mindestens 3 Spieler. Beim Berliner System sind 1–15 Runden möglich; beim Rundenturnier ergibt sich die Rundenzahl aus der Spielerzahl.</p>' +
+      '<div class="mt-3"><label class="form-label" for="tPlayers" id="tPlayersLabel">' + playerLabel + '</label>' +
+      '<textarea class="form-control" id="tPlayers" rows="7" placeholder="' + playerPlaceholder + '">' + playerValue + '</textarea></div>' +
+      '<p class="hint mb-0 mt-2" id="tPlayerHint">Mindestens 3 Spieler. Die Rundenzahl ergibt sich je nach Format aus der Spielerzahl oder wird manuell festgelegt.</p>' +
       '</div>'
     );
   }
@@ -644,8 +1284,27 @@
     const formatInput = document.getElementById('tFormat');
     const roundsGroup = document.getElementById('tRoundsGroup');
     if (!formatInput || !roundsGroup) return;
-    roundsGroup.hidden = formatInput.value === Formats.ROUND_ROBIN;
-    document.getElementById('tFormatDescription').textContent = formatDescription(formatInput.value);
+    const format = formatInput.value;
+    const needsRounds = Formats.hasFixedRounds(format) && format !== Formats.ROUND_ROBIN;
+    roundsGroup.hidden = !needsRounds;
+    document.getElementById('tFormatDescription').textContent = formatDescription(format);
+    const optionsContainer = document.getElementById('formatOptionsContainer');
+    if (optionsContainer) {
+      optionsContainer.innerHTML = formatOptionsHtml(format);
+    }
+    const isDoubles = format === Formats.DOUBLES;
+    const playerLabel = document.getElementById('tPlayersLabel');
+    if (playerLabel) {
+      playerLabel.textContent = isDoubles
+        ? 'Teams (ein Team pro Zeile, Spieler mit = getrennt)'
+        : 'Spieler (ein Name pro Zeile, Reihenfolge = Setzliste)';
+    }
+    const playerInput = document.getElementById('tPlayers');
+    if (playerInput) {
+      playerInput.placeholder = isDoubles
+        ? 'Anna Müller=Berta Schmidt\nClara Neu=David Alt\n...'
+        : 'Max Mustermann\nErika Musterfrau\n...';
+    }
   }
 
   function recommendFormat() {
@@ -686,12 +1345,14 @@
       .map((r) => {
         const freilosBadge = r.freilos > 0 ? '<span class="badge-freilos badge rounded-pill">' + r.freilos + '× Freilos</span>' : '';
         const rowClass = r.rank === 1 ? ' class="leader"' : '';
+        const name = r.player ? r.player.name : (r.team ? r.team.name : '?');
+        const eliminatedBadge = r.eliminated ? '<span class="badge rounded-pill bg-secondary">ausgeschieden</span>' : '';
         return (
           '<tr' + rowClass + '>' +
           '<td class="standing-pos">' + r.rank + '</td>' +
-          '<td class="player-cell">' + esc(r.player.name) + freilosBadge + '</td>' +
+          '<td class="player-cell">' + esc(name) + freilosBadge + eliminatedBadge + '</td>' +
           '<td class="num"><strong>' + r.points + '</strong></td>' +
-          '<td class="num">' + r.buchholz + '</td>' +
+          '<td class="num">' + (r.buchholz !== undefined ? r.buchholz : '–') + '</td>' +
           '<td class="num">' + r.setsWon + ':' + r.setsLost + '</td>' +
           '<td class="num">' + r.wins + '</td>' +
           '<td class="num">' + r.losses + '</td>' +
@@ -717,6 +1378,40 @@
       el.innerHTML = '<div class="card"><h2>Tabelle</h2><p class="hint">' + (isReadOnly() ? 'Der Host hat noch kein Turnier gestartet.' : 'Bitte zuerst ein Turnier starten.') + '</p></div>';
       return;
     }
+
+    if (state.format === Formats.LADDER && state.ladder) {
+      const ladderStandings = globalThis.Ladder.computeLadderStandings(state.ladder);
+      let html = '<div class="card"><h2>Leiter' + (state.finished ? ' (Endstand)' : '') + '</h2>';
+      html += '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr><th class="num">Pos.</th><th>Name</th><th class="num">Siege</th><th class="num">Niederl.</th><th class="num">Sätze</th><th class="num">Serie</th></tr></thead><tbody>';
+      for (const row of ladderStandings) {
+        const streakText = row.streak > 0 ? '+' + row.streak : String(row.streak);
+        html += '<tr><td class="num"><strong>' + row.position + '</strong></td><td>' + esc(row.player.name) + '</td><td class="num">' + row.wins + '</td><td class="num">' + row.losses + '</td><td class="num">' + row.setsWon + ':' + row.setsLost + '</td><td class="num">' + streakText + '</td></tr>';
+      }
+      html += '</tbody></table></div></div>';
+      el.innerHTML = html;
+      return;
+    }
+
+    if (state.groups && state.groups.groups && state.groups.groups.length > 0) {
+      let html = '<div class="card"><h2>Gruppen' + (state.finished ? ' (Endstand)' : '') + '</h2>';
+      html += '<p class="hint">Rangfolge in der Gruppe: Matchpunkte (Sieg = 2, Niederlage = 1) · direkter Vergleich · Satzdifferenz · Setzposition.</p><div class="row g-3">';
+      for (const group of state.groups.groups) {
+        const groupStandings = globalThis.Groups.computeGroupStandings(group, state.matches);
+        html += '<div class="col-12 col-md-6 col-xl-4"><div class="card h-100"><h3>Gruppe ' + group.name + '</h3>';
+        html += '<div class="table-scroll table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr><th>Pl.</th><th>Name</th><th class="num">MP</th><th class="num">Sätze</th><th class="num">S/N</th></tr></thead><tbody>';
+        for (const row of groupStandings) {
+          const medal = state.format === Formats.GROUP_MEDALS && state.finished
+            ? row.rank === 1 ? '🥇 ' : row.rank === 2 ? '🥈 ' : row.rank === 3 ? '🥉 ' : ''
+            : '';
+          html += '<tr><td>' + medal + row.rank + '</td><td>' + esc(row.player.name) + '</td><td class="num">' + row.matchPoints + '</td><td class="num">' + row.setsWon + ':' + row.setsLost + '</td><td class="num">' + row.wins + '/' + row.losses + '</td></tr>';
+        }
+        html += '</tbody></table></div></div></div>';
+      }
+      html += '</div></div>';
+      el.innerHTML = html;
+      return;
+    }
+
     el.innerHTML = '<div class="card"><h2>Tabelle' + (state.finished ? ' (Endstand)' : '') + '</h2>' +
       '<p class="hint">Rangfolge: Punkte · Buchholz (Punkte der Gegner) · Satzverhältnis · Setzposition.</p>' +
       standingsTable(standings()) + '</div>';
@@ -897,29 +1592,143 @@
     return names.map((name, i) => ({ id: makeId(), name, seed: i + 1 }));
   }
 
+  function parseTeams(text) {
+    const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+    return lines.map((line, i) => {
+      const parts = line.split('=').map((s) => s.trim()).filter(Boolean);
+      const players = parts.map((name, pi) => ({
+        id: makeId() + '_' + pi,
+        name,
+        seed: i * 2 + pi + 1,
+      }));
+      return {
+        id: 'team_' + (i + 1) + '_' + makeId(),
+        name: players.map((p) => p.name).join(' / '),
+        players,
+        seed: i + 1,
+      };
+    });
+  }
+
+  function collectFormatOptions(format) {
+    const options = {};
+    switch (format) {
+      case Formats.SINGLE_ELIMINATION: {
+        const consolation = document.getElementById('optConsolation');
+        options.consolation = consolation ? consolation.checked : false;
+        break;
+      }
+      case Formats.GROUPS_KNOCKOUT:
+      case Formats.GROUP_MEDALS: {
+        const groupCount = document.getElementById('optGroupCount');
+        const qualifiers = document.getElementById('optQualifiers');
+        const seeding = document.getElementById('optSeeding');
+        if (groupCount && groupCount.value) options.groupCount = parseInt(groupCount.value, 10);
+        if (qualifiers) options.qualifiersPerGroup = parseInt(qualifiers.value, 10);
+        if (seeding) options.seeding = seeding.value;
+        break;
+      }
+      case Formats.GIANT_RR_BRACKETS:
+      case Formats.GIANT_RR_GROUPS: {
+        const tierSize = document.getElementById('optTierSize');
+        if (tierSize && tierSize.value) options.tierSize = parseInt(tierSize.value, 10);
+        break;
+      }
+      case Formats.DOUBLES: {
+        const baseFormat = document.getElementById('optBaseFormat');
+        if (baseFormat) options.baseFormat = baseFormat.value;
+        break;
+      }
+    }
+    return options;
+  }
+
   function startTournament() {
     if (isReadOnly()) return;
     const name = document.getElementById('tName').value.trim();
     const format = document.getElementById('tFormat').value || Formats.BERLINER;
     const rounds = parseInt(document.getElementById('tRounds').value, 10);
-    const players = parsePlayers(document.getElementById('tPlayers').value);
-    if (players.length < 3) {
-      toast('Mindestens 3 Spieler werden benötigt.');
-      return;
-    }
+    const formatOptions = collectFormatOptions(format);
+
     if (!Formats.isValidFormat(format)) {
       toast('Bitte ein gültiges Turnierformat auswählen.');
       return;
     }
-    if (format === Formats.BERLINER && (!Number.isInteger(rounds) || rounds < 1 || rounds > 15)) {
-      toast('Rundenzahl muss zwischen 1 und 15 liegen.');
+
+    if (format === Formats.DOUBLES) {
+      const teams = parseTeams(document.getElementById('tPlayers').value);
+      if (teams.length < 2) {
+        toast('Mindestens 2 Teams werden benötigt.');
+        return;
+      }
+      state = defaultState();
+      state.name = name;
+      state.format = format;
+      state.formatOptions = formatOptions;
+      state.teams = teams;
+      state.players = teams.flatMap((t) => t.players);
+      state.roundsTotal = Formats.roundsFor(formatOptions.baseFormat || Formats.ROUND_ROBIN, teams.length);
+      state.started = true;
+      state.currentRound = 1;
+      generatePairings();
+      toast('Turnier gestartet — Runde 1 wurde ausgelost.');
+      render();
       return;
     }
+
+    if (format === Formats.SINGLE_MATCH) {
+      const players = parsePlayers(document.getElementById('tPlayers').value);
+      if (players.length < 2) {
+        toast('Genau 2 Spieler werden benötigt.');
+        return;
+      }
+      state = defaultState();
+      state.name = name;
+      state.format = format;
+      state.players = players.slice(0, 2);
+      state.roundsTotal = 1;
+      state.started = true;
+      state.currentRound = 1;
+      generatePairings();
+      toast('Einzelspiel gestartet.');
+      render();
+      return;
+    }
+
+    const players = parsePlayers(document.getElementById('tPlayers').value);
+    const minPlayers = format === Formats.SINGLE_ELIMINATION || format === Formats.DOUBLE_ELIMINATION ? 2 : 3;
+    if (players.length < minPlayers) {
+      toast('Mindestens ' + minPlayers + ' Spieler werden benötigt.');
+      return;
+    }
+
+    if (Formats.hasFixedRounds(format) && format !== Formats.ROUND_ROBIN && format !== Formats.LADDER) {
+      if (!Number.isInteger(rounds) || rounds < 1 || rounds > 30) {
+        toast('Rundenzahl muss zwischen 1 und 30 liegen.');
+        return;
+      }
+    }
+
     state = defaultState();
     state.name = name;
     state.format = format;
-    state.roundsTotal = format === Formats.ROUND_ROBIN ? Formats.roundsFor(format, players.length) : rounds;
+    state.formatOptions = formatOptions;
     state.players = players;
+
+    if (format === Formats.LADDER) {
+      state.roundsTotal = 0;
+      state.ladder = globalThis.Ladder.createLadder(players);
+      state.started = true;
+      state.currentRound = 0;
+      save();
+      toast('Leiter gestartet — ' + players.length + ' Spieler eingetragen.');
+      render();
+      return;
+    }
+
+    state.roundsTotal = Formats.hasFixedRounds(format) && format !== Formats.ROUND_ROBIN
+      ? rounds
+      : Formats.roundsFor(format, players.length, formatOptions);
     state.started = true;
     state.currentRound = 1;
     generatePairings();
@@ -929,10 +1738,38 @@
 
   function closeRound() {
     if (isReadOnly()) return;
-    if (!roundComplete(state.currentRound)) {
+    if (!playableRoundComplete(state.currentRound)) {
       toast('Es sind noch nicht alle Ergebnisse eingetragen.');
       return;
     }
+
+    if (state.format === Formats.SINGLE_ELIMINATION || state.format === Formats.DOUBLE_ELIMINATION) {
+      advanceBracket();
+    }
+
+    if (state.format === Formats.GROUPS_KNOCKOUT && state.phase === 'group') {
+      const groupRounds = state.groups.totalGroupRounds;
+      if (state.currentRound >= groupRounds) {
+        state.phase = 'finals';
+        generateFinalsFromGroups();
+        save();
+        render();
+        toast('Gruppenphase beendet — Finalrunde startet.');
+        return;
+      }
+    }
+
+    if (state.format === Formats.GIANT_RR_BRACKETS || state.format === Formats.GIANT_RR_GROUPS) {
+      if (state.phase === 'pool' && state.currentRound >= state.formatOptions.poolRounds) {
+        state.phase = 'tier';
+        generateTierPhase();
+        save();
+        render();
+        toast('Vorrunde beendet — Finalrunde startet.');
+        return;
+      }
+    }
+
     if (state.currentRound >= state.roundsTotal) {
       state.finished = true;
       save();
@@ -948,7 +1785,7 @@
   function setResult(idx, value) {
     if (isReadOnly()) return;
     const m = state.matches[idx];
-    if (!m || m.p2 === null) return;
+    if (!m || m.p2 === null || m.pending === true) return;
     const opt = SCORE_OPTIONS.find(([label]) => label === value);
     if (!opt) {
       m.winner = null;
@@ -958,24 +1795,59 @@
       m.sets = [s1, s2];
       m.winner = s1 > s2 ? m.p1 : m.p2;
     }
+    if (state.format === Formats.SINGLE_ELIMINATION || state.format === Formats.DOUBLE_ELIMINATION) {
+      advanceBracket();
+    }
+    if (state.format === Formats.GROUPS_KNOCKOUT && state.phase === 'finals') {
+      advanceFinalsBracket();
+    }
     save();
     render();
   }
 
   function addPlayer() {
-    if (isReadOnly() || state.format !== Formats.BERLINER) return;
+    if (isReadOnly() || !Formats.supportsLateJoin(state.format)) return;
     const input = document.getElementById('addName');
     const name = input.value.trim();
     if (!name) {
       toast('Bitte einen Namen eingeben.');
       return;
     }
-    state.players.push({ id: makeId(), name, seed: state.players.length + 1 });
+    const newPlayer = { id: makeId(), name, seed: state.players.length + 1 };
+    state.players.push(newPlayer);
+    if (state.format === Formats.LADDER && state.ladder) {
+      globalThis.Ladder.addPlayerToLadder(state.ladder, newPlayer);
+    }
     save();
-    toast(name + ' wurde für die nächste Runde gemeldet.');
+    toast(name + ' wurde hinzugefügt.');
     render();
     const newInput = document.getElementById('addName');
     if (newInput) newInput.focus();
+  }
+
+  function recordLadderMatch() {
+    if (isReadOnly() || state.format !== Formats.LADDER) return;
+    const winnerId = document.getElementById('ladderWinner').value;
+    const loserId = document.getElementById('ladderLoser').value;
+    if (winnerId === loserId) {
+      toast('Sieger und Verlierer müssen unterschiedlich sein.');
+      return;
+    }
+    if (!state.ladder) {
+      state.ladder = globalThis.Ladder.createLadder(state.players);
+    }
+    globalThis.Ladder.recordLadderMatch(state.ladder, winnerId, loserId, [3, 0]);
+    state.matches.push({
+      round: state.matches.length + 1,
+      p1: winnerId,
+      p2: loserId,
+      winner: winnerId,
+      sets: [3, 0],
+      bracket: 'ladder',
+    });
+    save();
+    toast('Ergebnis eingetragen — Leiter aktualisiert.');
+    render();
   }
 
   function download(filename, content, type) {
@@ -1019,15 +1891,16 @@
       ['Pl.', 'Name', 'Punkte', 'Buchholz', 'Saetze', 'Siege', 'Niederlagen', 'Freilose'].join(sep),
     ];
     for (const r of standings()) {
+      const name = r.player ? r.player.name : (r.team ? r.team.name : '?');
       lines.push([
         r.rank,
-        '"' + r.player.name.replace(/"/g, '""') + '"',
+        '"' + name.replace(/"/g, '""') + '"',
         r.points,
-        r.buchholz,
+        r.buchholz !== undefined ? r.buchholz : '',
         r.setsWon + ':' + r.setsLost,
         r.wins,
         r.losses,
-        r.freilos,
+        r.freilos || 0,
       ].join(sep));
     }
     download(slug() + '-tabelle.csv', '\ufeff' + lines.join('\r\n'), 'text/csv');
@@ -1081,6 +1954,7 @@
     else if (t.id === 'btnApplyRecommendation') applyRecommendation();
     else if (t.id === 'btnCloseRound') closeRound();
     else if (t.id === 'btnAddPlayer') addPlayer();
+    else if (t.id === 'btnRecordLadder') recordLadderMatch();
     else if (t.id === 'btnExport') exportJson();
     else if (t.id === 'btnCsv') exportCsv();
     else if (t.id === 'btnPrint') window.print();

@@ -1,12 +1,24 @@
 # 🏓 Tischtennis-Turnier
 
-Eine eigenständige Turniersoftware für Tischtennis im **Berliner System** und im Format **Jeder gegen jeden**. Der Offline-Modus läuft direkt im Browser; optional können Ergebnisse über eine **serverlose WebRTC-Direktverbindung** auf weitere Geräte übertragen werden.
+Eine eigenständige Turniersoftware für Tischtennis mit **12 Turnierformaten** — vom Berliner System über K.o.-Systeme und Gruppenphasen bis zur Leiter. Der Offline-Modus läuft direkt im Browser; optional können Ergebnisse über eine **serverlose WebRTC-Direktverbindung** auf weitere Geräte übertragen werden.
 
 ## Features
 
 - **Turnier-Setup**: Name, Format, Rundenzahl, Spielerliste (Reihenfolge = Setzliste)
 - **Auswahlhilfe**: Empfehlung nach Spielerzahl, verfügbarer Zeit, Tischanzahl und Spieldauer; Format und Rundenzahl lassen sich direkt übernehmen
-- **Rundenturnier**: feste Paarungsfolge mit jeder Begegnung genau einmal; bei ungerader Spielerzahl pausiert pro Runde ein Spieler ohne Punkte oder Satzwertung
+- **12 Turnierformate** (Details siehe [Formate und Rundenempfehlung](#formate-und-rundenempfehlung)):
+  - **Berliner System** — Paarung nach Punktgruppen mit Freilos-Regel
+  - **Jeder gegen jeden** — komplettes Rundenturnier
+  - **Schweizer System** — Paarung nach Punkten, Sonneborn-Berger-Feinkriterium
+  - **K.o.-System** — geseedeter Baum mit Freilosen, optional mit Trostrunde
+  - **Doppel-K.o.** — Gewinner- und Verlierer-Baum, Ausscheiden nach zweiter Niederlage
+  - **Gruppen + K.o.** — Schlangen-Setzliste, Gruppenphase, dann Finalrunde
+  - **Gruppen-Medaillen** — Nur Gruppenphase, jede Gruppe vergibt eigene Medaillen 🥇🥈🥉
+  - **Riesen-Rundenturnier (K.o.-Runden)** — große Vorrunde, dann Leistungsstufen als K.o.-Bäume
+  - **Riesen-Rundenturnier (Gruppen)** — große Vorrunde, dann Leistungsstufen als Gruppen
+  - **Leiter** — laufendes Kings-Table-Format mit Auf- und Abstieg
+  - **Doppel** — feste Zweier-Teams, basierend auf Rundenturnier oder Berliner System
+  - **Einzelspiel** — ein einzelnes Match zwischen zwei Spielern
 - **Automatische Paarung nach Berliner System**:
   - Nach jeder Runde werden Spieler mit gleicher Punktzahl untereinander per Los gepaart
   - Kein Spieler trifft zweimal auf denselben Gegner
@@ -60,25 +72,47 @@ Es gibt keinen Account und keinen Signaling-Server. Die Codes bitte nur an gewü
 
 ## Formate und Rundenempfehlung
 
-**Berliner System:** Etwa die halbe Spielerzahl als Rundenzahl wählen (etwa 4–6 Runden bei 8–12 Spielern). Hier sind 1–15 Runden und Spielernachmeldungen während des Turniers möglich. Ein Freilos zählt wie bisher als 3:0-Sieg.
+**Berliner System:** Etwa die halbe Spielerzahl als Rundenzahl wählen (etwa 4–6 Runden bei 8–12 Spielern). Hier sind 1–30 Runden und Spielernachmeldungen während des Turniers möglich. Ein Freilos zählt als 3:0-Sieg.
 
-**Jeder gegen jeden:** Die Rundenzahl wird automatisch berechnet: bei gerader Spielerzahl `Spieler − 1`, bei ungerader Spielerzahl genau `Spieler`. Jede Begegnung findet genau einmal statt. Bei ungerader Spielerzahl pausiert in jeder Runde ein anderer Spieler; diese Pause gibt keine Punkte und keine Sätze. Spielernachmeldungen sind in diesem Format nicht vorgesehen.
+**Jeder gegen jeden:** Die Rundenzahl wird automatisch berechnet: bei gerader Spielerzahl `Spieler − 1`, bei ungerader Spielerzahl genau `Spieler`. Jede Begegnung findet genau einmal statt. Bei ungerader Spielerzahl pausiert in jeder Runde ein anderer Spieler; diese Pause gibt keine Punkte und keine Sätze.
+
+**Schweizer System:** Wie das Berliner System werden Spieler mit gleicher Punktzahl gepaart, ohne dass jemand ausscheidet. Im Unterschied zum Berliner System gibt es ein Sonneborn-Berger-Feinkriterium und das Freilos gibt einen Punkt, zählt aber nicht als 3:0-Sieg. Spielernachmeldungen sind möglich.
+
+**K.o.-System:** Klassischer Ausscheidungsbaum. Die Setzliste bestimmt die Paarungen (Seed 1 gegen den letzten Seed usw.). Bei Spielerzahlen, die keine Zweierpotenz sind, erhalten die bestplatzierten Spieler Freilose. Optional kann eine **Trostrunde** für die Verlierer der ersten Runde aktiviert werden. Die Rundenzahl ergibt sich aus der nächsten Zweierpotenz.
+
+**Doppel-K.o.:** Spieler scheiden erst nach der zweiten Niederlage aus. Es gibt einen Gewinner-Baum und einen Verlierer-Baum; das große Finale wird bei Bedarf wiederholt (Reset-Match).
+
+**Gruppen + K.o.:** Die Spieler werden per **Schlangen-Setzliste** (alternativ: nach Rang oder Zufall) auf Gruppen verteilt — Standard ist etwa 4 Spieler pro Gruppe. Innerhalb jeder Gruppe spielt jeder gegen jeden (ITTF-Wertung: Sieg = 2 Matchpunkte, Niederlage = 1). Die besten 1–2 Spieler jeder Gruppe qualifizieren sich für eine gemeinsame K.o.-Finalrunde.
+
+**Gruppen-Medaillen:** Wie Gruppen + K.o., aber ohne gemeinsame Finalrunde. Jede Gruppe spielt für sich und vergibt eigene Gold-, Silber- und Bronze-Medaillen (🥇🥈🥉 in der Tabelle).
+
+**Riesen-Rundenturnier (K.o.-Runden / Gruppen):** Alle Spieler spielen zunächst eine große Rundenturnier-Vorrunde (jeder gegen jeden). Danach werden sie nach Platzierung in **Leistungsstufen** (Standard: 4 Spieler pro Stufe) aufgeteilt. Bei der K.o.-Variante spielt jede Stufe einen eigenen Ausscheidungsbaum, bei der Gruppen-Variante eine eigene kleine Gruppe.
+
+**Leiter:** Laufendes Format ohne feste Runden. Spieler fordern einander heraus; der Gewinner tauscht bei einem Sieg den Platz mit dem Verlierer (Kings Table). Es gibt Sieg-/Niederlagen-Serien und die Möglichkeit, Spieler während des Betriebs hinzuzufügen oder zu entfernen.
+
+**Doppel:** Feste Zweier-Teams treten gegeneinander an. Die Teams werden aus der Spielerliste gebildet (ein Team pro Zeile, Spieler mit `=` getrennt, z. B. `Anna Müller=Berta Schmidt`). Als zugrundeliegendes Format stehen **Jeder gegen jeden** und **Berliner System** zur Wahl.
+
+**Einzelspiel:** Ein einzelnes Match zwischen genau zwei Spielern. Ideal für einzelne Herausforderungen oder Pausen-Spiele.
 
 **Auswahlhilfe:** Die Schätzung verwendet die eingegebene Spielerzahl, verfügbare Minuten, Tischanzahl und Minuten pro Spiel. Reicht die Zeit für das vollständige Rundenturnier, wird **Jeder gegen jeden** empfohlen. Andernfalls schlägt die Hilfe das **Berliner System** mit einer passenden Rundenzahl vor. Reicht selbst eine Runde nicht, weist die Hilfe auf den zusätzlichen Zeit- oder Tischbedarf hin.
 
 ## Tests
 
-Die Paarungs- und Formatlogik (`js/berliner.js`, `js/formats.js`) ist als eigenständige Module umgesetzt und mit Node-Tests abgesichert:
+Die Paarungs- und Formatlogik ist als eigenständige Module umgesetzt und mit Node-Tests abgesichert:
 
 ```bash
 node test/berliner.test.js
 node test/formats.test.js
+node test/knockout.test.js
+node test/groups.test.js
+node test/swiss.test.js
+node test/ladder-doubles.test.js
 node test/multiuser.test.js
 node test/qr.test.js
 node test/app.smoke.js
 ```
 
-Geprüft werden u. a. vollständige Runden, keine Wiederholungspaarungen, Freilos- und Buchholz-Wertung, Rundenturniere mit geradem und ungeradem Feld, die Format-Empfehlung, WebRTC-Codeverarbeitung, QR-Erzeugung und jsQR-Decoding, Kamera-Loop, Synchronisation mit mehreren Zuschauern sowie die read-only-Zuschaueransicht.
+Geprüft werden u. a. vollständige Runden, keine Wiederholungspaarungen, Freilos- und Buchholz-Wertung, Rundenturniere mit geradem und ungeradem Feld, K.o.-Bäume mit Seeding und Freilosen, Doppel-K.o.-Wertung, Schlangen-Setzliste und Gruppenwertung (inkl. direktem Vergleich), Qualifikanten-Auswahl, Schweizer Paarungen nach Punktgruppen mit Sonneborn-Berger, Leiter-Auf- und -Abstieg, Doppel-Team-Wertung, die Format-Empfehlung, WebRTC-Codeverarbeitung, QR-Erzeugung und jsQR-Decoding, Kamera-Loop, Synchronisation mit mehreren Zuschauern sowie die read-only-Zuschaueransicht.
 
 ## Projektstruktur
 
@@ -87,7 +121,12 @@ index.html          Weboberfläche
 css/styles.css      Eigene Typografie, QR-Darstellung und Turnier-Stile
 vendor/             Lokal eingebundene UI-, QR- und Kompressionsbibliotheken inkl. Lizenzen
 js/berliner.js      Paarungs- und Wertungslogik (Berliner System, framework-frei)
-js/formats.js       Rundenturnier-Paarungen und Format-Empfehlung
+js/formats.js       Format-Registry: alle 12 Formate, Labels, Beschreibungen, Rundenberechnung
+js/knockout.js      K.o.-Systeme: Single/Double Elimination, Seeding, Freilose, Trostrunde
+js/groups.js        Gruppenphase: Schlangen-Setzliste, Gruppenwertung, Qualifikanten, Stufen
+js/swiss.js         Schweizer System: Paarung nach Punkten, Buchholz, Sonneborn-Berger
+js/ladder.js        Leiter/Kings Table: Herausforderung, Auf-/Abstieg, Serien
+js/doubles.js       Doppel: Teambildung, Team-Wertung
 js/multiuser.js     Serverlose WebRTC-Kopplung und komprimiertes QR-Signaling
 js/qr-view.js       Lokale QR-SVG-Erzeugung mit Overflow-Fallback
 js/qr-scanner.js    Kamera-Zugriff und jsQR-Decoding

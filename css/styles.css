@@ -244,6 +244,40 @@ tr.leader td { background-color: var(--win-soft); }
   .app-toast { bottom: max(1rem, env(safe-area-inset-bottom)); width: max-content; }
 }
 
+.group-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  margin-right: 0.25rem;
+}
+
+.bracket-badge {
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  margin-right: 0.25rem;
+}
+
+.pending-row {
+  opacity: 0.55;
+}
+
+.pending-row .player-name {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.format-opt {
+  animation: fadeIn 0.2s ease-in;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.contents { display: contents; }
+
 @media print {
   .no-print { display: none !important; }
   body { padding: 0; background: #fff; font-size: 11pt; }
