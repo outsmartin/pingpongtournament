@@ -134,6 +134,29 @@ function testBuchholzTiebreak() {
   assert.strictEqual(standings[2].player.id, c.id);
 }
 
+function testOpenMatchesAreIgnored() {
+  const players = makePlayers(4);
+  const [a, b, c, d] = players;
+  const matches = [
+    { round: 1, p1: a.id, p2: b.id, winner: a.id, sets: [3, 1] },
+    { round: 1, p1: c.id, p2: d.id, winner: c.id, sets: [3, 0] },
+    { round: 2, p1: a.id, p2: c.id, winner: null, sets: null },
+    { round: 2, p1: b.id, p2: d.id, winner: null, sets: null },
+  ];
+  const standings = Berliner.computeStandings(players, matches);
+  const byId = new Map(standings.map((row) => [row.player.id, row]));
+  const actual = [a, b, c, d].map((player) => {
+    const row = byId.get(player.id);
+    return [row.points, row.wins, row.losses, row.setsWon, row.setsLost, row.buchholz];
+  });
+  assert.deepStrictEqual(actual, [
+    [1, 1, 0, 3, 1, 0],
+    [0, 0, 1, 1, 3, 1],
+    [1, 1, 0, 3, 0, 0],
+    [0, 0, 1, 0, 3, 1],
+  ], 'Offene Spiele dürfen Punkte, Sätze und Buchholz nicht verändern');
+}
+
 function testFreilosCountsAsWin() {
   const players = makePlayers(3);
   const matches = [{ round: 1, p1: players[0].id, p2: null, winner: players[0].id, sets: [3, 0] }];
@@ -149,6 +172,7 @@ const tests = [
   testAllSamePointsPairable,
   testTwoPlayersAlreadyPlayed,
   testBuchholzTiebreak,
+  testOpenMatchesAreIgnored,
   testFreilosCountsAsWin,
 ];
 
