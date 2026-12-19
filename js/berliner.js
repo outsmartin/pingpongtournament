@@ -33,7 +33,7 @@
       });
     }
     for (const m of matches) {
-      if (m.winner === null) continue;
+      if (m.winner === null || m.bye === true) continue;
       if (m.p2 === null) {
         const row = rows.get(m.p1);
         if (!row) continue;
