@@ -64,6 +64,7 @@ global.FileReader = class FileReader {
 global.confirm = () => true;
 
 global.Berliner = require('../js/berliner.js');
+global.Formats = require('../js/formats.js');
 global.QrView = require('../js/qr-view.js');
 require('../js/app.js');
 
@@ -94,12 +95,14 @@ function playRound(whoWinsFirst) {
 function runEvenTournament() {
   for (const k of Object.keys(storage)) delete storage[k];
   global.document.getElementById('tName').value = 'Testturnier';
+  global.document.getElementById('tFormat').value = 'berliner';
   global.document.getElementById('tRounds').value = '3';
   global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara\nDavid';
   click('btnStart');
 
   let s = storedState();
   assert.strictEqual(s.started, true);
+  assert.strictEqual(s.format, 'berliner');
   assert.strictEqual(s.currentRound, 1);
   assert.strictEqual(s.matches.length, 2, '4 Spieler -> 2 Paarungen in Runde 1');
   assert.ok(s.matches.every((m) => m.p2 !== null), 'Gerades Feld ohne Freilos');
@@ -129,6 +132,7 @@ function runEvenTournament() {
 function runOddTournament() {
   for (const k of Object.keys(storage)) delete storage[k];
   global.document.getElementById('tName').value = 'Kleinturnier';
+  global.document.getElementById('tFormat').value = 'berliner';
   global.document.getElementById('tRounds').value = '2';
   global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara';
   click('btnStart');
@@ -155,6 +159,7 @@ function runOddTournament() {
 function runAddPlayerMidTournament() {
   for (const k of Object.keys(storage)) delete storage[k];
   global.document.getElementById('tName').value = 'Nachmeldeturnier';
+  global.document.getElementById('tFormat').value = 'berliner';
   global.document.getElementById('tRounds').value = '2';
   global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara';
   click('btnStart');
@@ -173,12 +178,90 @@ function runAddPlayerMidTournament() {
   assert.strictEqual(round2Players.size, 4, 'Nachgemeldeter Spieler spielt in Runde 2 mit');
 }
 
+function runFormatHelper() {
+  click('btnReset');
+  global.document.getElementById('helperPlayers').value = '4';
+  global.document.getElementById('helperMinutes').value = '60';
+  global.document.getElementById('helperTables').value = '1';
+  global.document.getElementById('helperMatchMinutes').value = '15';
+  click('btnRecommend');
+  let recommendation = global.document.getElementById('recommendation');
+  assert.strictEqual(recommendation.dataset.format, 'berliner');
+  assert.strictEqual(recommendation.dataset.rounds, '2');
+  assert.ok(recommendation.innerHTML.includes('Berliner System'));
+  click('btnApplyRecommendation');
+  assert.strictEqual(global.document.getElementById('tFormat').value, 'berliner');
+  assert.strictEqual(global.document.getElementById('tRounds').value, '2');
+
+  global.document.getElementById('helperMinutes').value = '90';
+  click('btnRecommend');
+  recommendation = global.document.getElementById('recommendation');
+  assert.strictEqual(recommendation.dataset.format, 'roundRobin');
+  assert.strictEqual(recommendation.dataset.rounds, '3');
+  click('btnApplyRecommendation');
+  assert.strictEqual(global.document.getElementById('tFormat').value, 'roundRobin');
+  assert.strictEqual(global.document.getElementById('tRounds').value, '3');
+  assert.strictEqual(global.document.getElementById('tRoundsGroup').hidden, true);
+
+  global.document.getElementById('helperPlayers').value = '8';
+  global.document.getElementById('helperMinutes').value = '15';
+  click('btnRecommend');
+  assert.strictEqual(global.document.getElementById('recommendation').dataset.format, '');
+  assert.ok(global.document.getElementById('recommendation').innerHTML.includes('Kein Format passt'));
+}
+
+function runRoundRobinTournament() {
+  for (const k of Object.keys(storage)) delete storage[k];
+  global.document.getElementById('tName').value = 'Rundenturnier';
+  global.document.getElementById('tFormat').value = 'roundRobin';
+  global.document.getElementById('tRounds').value = '15';
+  global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara';
+  click('btnStart');
+
+  let s = storedState();
+  assert.strictEqual(s.format, 'roundRobin');
+  assert.strictEqual(s.roundsTotal, 3, 'Drei Spieler benötigen drei Runden');
+  assert.ok(!global.document.getElementById('tab-turnier').innerHTML.includes('Spieler nachmelden'));
+  const played = new Set();
+  const byes = new Set();
+  for (let round = 1; round <= 3; round++) {
+    s = storedState();
+    assert.strictEqual(s.currentRound, round);
+    const roundMatches = s.matches.filter((m) => m.round === round);
+    assert.strictEqual(roundMatches.length, 2, 'Ein Spiel und ein Freilos pro Runde');
+    const regular = roundMatches.filter((m) => m.p2 !== null);
+    assert.strictEqual(regular.length, 1);
+    const key = [regular[0].p1, regular[0].p2].sort().join('|');
+    assert.ok(!played.has(key), 'Keine Wiederholungspaarung');
+    played.add(key);
+    const bye = roundMatches.find((m) => m.p2 === null);
+    assert.strictEqual(bye.bye, true);
+    assert.strictEqual(bye.winner, null, 'Pause wird nicht als Sieg gewertet');
+    assert.strictEqual(bye.sets, null);
+    assert.ok(!byes.has(bye.p1), 'Jeder Spieler pausiert höchstens einmal');
+    byes.add(bye.p1);
+    playRound(true);
+  }
+
+  s = storedState();
+  assert.strictEqual(s.finished, true);
+  assert.strictEqual(played.size, 3, 'Alle drei Paarungen wurden gespielt');
+  assert.strictEqual(byes.size, 3, 'Jeder Spieler pausiert einmal');
+  const standings = global.Berliner.computeStandings(s.players, s.matches);
+  assert.strictEqual(standings.reduce((sum, row) => sum + row.points, 0), 3);
+  assert.ok(standings.every((row) => row.freilos === 0), 'Pausen zählen nicht als Freilos-Siege');
+}
+
 const evenState = runEvenTournament();
 console.log('OK  gerades Feld: 4 Spieler, 3 Runden, Sieger ermittelt');
 const oddState = runOddTournament();
 console.log('OK  ungerades Feld: Freilos gewertet, kein doppeltes Freilos in Folge');
 runAddPlayerMidTournament();
 console.log('OK  Spielernachmeldung während des Turniers');
+runFormatHelper();
+console.log('OK  Format-Empfehlung nach Spielern, Zeit, Tischen und Spieldauer');
+runRoundRobinTournament();
+console.log('OK  Rundenturnier mit ungeradem Feld und nicht gewerteten Pausen');
 
 const Berliner = require('../js/berliner.js');
 const standings = Berliner.computeStandings(
@@ -194,6 +277,7 @@ console.log('OK  Wertungsfunktion erreichbar');
 async function runGuestReadOnly() {
   for (const k of Object.keys(storage)) delete storage[k];
   global.document.getElementById('tName').value = 'Live-Test';
+  global.document.getElementById('tFormat').value = 'berliner';
   global.document.getElementById('tRounds').value = '2';
   global.document.getElementById('tPlayers').value = 'Anna\nBen\nClara\nDavid';
   click('btnStart');

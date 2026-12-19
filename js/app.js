@@ -14,6 +14,7 @@
   const defaultState = () => ({
     version: 1,
     name: '',
+    format: 'berliner',
     roundsTotal: 5,
     started: false,
     finished: false,
@@ -45,10 +46,16 @@
       if (!isValidState(parsed)) {
         return defaultState();
       }
-      return parsed;
+      return normalizeState(parsed);
     } catch (e) {
       return defaultState();
     }
+  }
+
+  function normalizeState(candidate) {
+    const normalized = Object.assign(defaultState(), candidate);
+    if (!Formats.isValidFormat(normalized.format)) normalized.format = Formats.BERLINER;
+    return normalized;
   }
 
   function save() {
@@ -268,7 +275,7 @@
   function receiveGuestState(incoming) {
     if (!isReadOnly() || !isValidState(incoming)) return;
     const firstState = !guestHasState;
-    state = incoming;
+    state = normalizeState(incoming);
     guestHasState = true;
     render();
     if (firstState) toast('Live-Daten vom Host empfangen. Du bist im Nur-ansehen-Modus.');
@@ -416,34 +423,49 @@
       .filter((x) => x.m.round === round);
   }
 
+  function isMatchComplete(m) {
+    return m.winner !== null || m.bye === true;
+  }
+
   function roundComplete(round) {
-    return roundMatches(round).every((x) => x.m.winner !== null);
+    return roundMatches(round).every((x) => isMatchComplete(x.m));
   }
 
   function generatePairings() {
-    const { pairs, freilosPlayer } = Berliner.createPairing(state.players, state.matches);
+    const { pairs, freilosPlayer } = state.format === Formats.ROUND_ROBIN
+      ? Formats.createRoundRobinPairing(state.players, state.currentRound)
+      : Berliner.createPairing(state.players, state.matches);
     for (const { p1, p2 } of pairs) {
       state.matches.push({ round: state.currentRound, p1: p1.id, p2: p2.id, winner: null, sets: null });
     }
     if (freilosPlayer) {
-      state.matches.push({
+      const roundRobin = state.format === Formats.ROUND_ROBIN;
+      const match = {
         round: state.currentRound,
         p1: freilosPlayer.id,
         p2: null,
-        winner: freilosPlayer.id,
-        sets: [3, 0],
-      });
+        winner: roundRobin ? null : freilosPlayer.id,
+        sets: roundRobin ? null : [3, 0],
+      };
+      if (roundRobin) match.bye = true;
+      state.matches.push(match);
     }
     save();
   }
 
   function render() {
+    renderFormatBadge();
     renderMeta();
     renderTurnier();
     renderTabelle();
     renderVerlauf();
     renderMultiuser();
     renderMultiuserStatus();
+  }
+
+  function renderFormatBadge() {
+    const el = document.getElementById('formatBadge');
+    if (el) el.textContent = Formats.label(state.format);
   }
 
   function renderMeta() {
@@ -469,6 +491,7 @@
   }
 
   function scoreLabel(m) {
+    if (m.bye === true) return 'Freilos';
     if (m.winner === null) return '';
     if (m.p2 === null) return 'Freilos';
     return m.sets ? m.sets[0] + ':' + m.sets[1] : '';
@@ -480,7 +503,7 @@
 
   function resultSelect(idx, m) {
     if (m.p2 === null) {
-      return '<span class="freilos-cell">Freilos (3:0)</span>';
+      return '<span class="freilos-cell">' + (m.bye === true ? 'Freilos (pausiert)' : 'Freilos (3:0)') + '</span>';
     }
     if (state.finished || isReadOnly()) {
       const className = m.winner === null ? 'result-open' : 'result-done';
@@ -542,7 +565,7 @@
         '<div class="card winner-banner"><h2>🏆 Turnier beendet</h2>' +
         '<p class="hint">Turniersieger: <strong>' + champion + '</strong> — die Endtabelle findest du im Tab „Tabelle“.</p></div>';
     } else {
-      const done = roundMatches(state.currentRound).filter((x) => x.m.winner !== null).length;
+      const done = roundMatches(state.currentRound).filter((x) => isMatchComplete(x.m)).length;
       const total = roundMatches(state.currentRound).length;
       const complete = done === total && total > 0;
       const isLast = state.currentRound === state.roundsTotal;
@@ -564,7 +587,7 @@
         '<p class="hint" style="margin-top:12px">' + hint + '</p>' +
         '</div>';
     }
-    if (!state.finished && !isReadOnly()) {
+    if (!state.finished && !isReadOnly() && state.format === Formats.BERLINER) {
       html +=
         '<div class="card"><h2>Spieler nachmelden</h2>' +
         '<p class="hint">Neue Spieler starten mit 0 Punkten und spielen ab der nächsten Runde mit.</p>' +
@@ -577,21 +600,85 @@
     el.innerHTML = html;
   }
 
-  function setupHtml() {
+  function formatDescription(format) {
+    return format === Formats.ROUND_ROBIN
+      ? 'Alle spielen genau einmal gegeneinander. Bei ungerader Spielerzahl pausiert pro Runde ein Spieler; dieses Freilos gibt keine Punkte. Die Rundenzahl wird automatisch berechnet.'
+      : 'Nach jeder Runde werden Spieler mit gleichen Punkten untereinander per Los gepaart. Gegner treffen nicht zweimal aufeinander; ein Freilos zählt als Sieg. Spieler können während des Turniers nachgemeldet werden.';
+  }
+
+  function formatHelperHtml() {
     return (
+      '<div class="card"><h2>Welches Format passt?</h2>' +
+      '<p class="hint">Angaben zu Spielern und verfügbarer Zeit machen. Die Schätzung berücksichtigt Tische und Spieldauer: Reicht die Zeit für alle Paarungen, wird „Jeder gegen jeden“ empfohlen, sonst das Berliner System mit passender Rundenzahl.</p>' +
+      '<div class="row g-3 align-items-end">' +
+      '<div class="col-6 col-md-3"><label class="form-label" for="helperPlayers">Spieler</label><input type="number" class="form-control" id="helperPlayers" min="3" value="' + (state.players.length || 8) + '"></div>' +
+      '<div class="col-6 col-md-3"><label class="form-label" for="helperMinutes">Zeit in Minuten</label><input type="number" class="form-control" id="helperMinutes" min="1" value="60"></div>' +
+      '<div class="col-6 col-md-3"><label class="form-label" for="helperTables">Tische</label><input type="number" class="form-control" id="helperTables" min="1" value="1"></div>' +
+      '<div class="col-6 col-md-3"><label class="form-label" for="helperMatchMinutes">Minuten pro Spiel</label><input type="number" class="form-control" id="helperMatchMinutes" min="1" value="15"></div>' +
+      '<div class="col-12 col-md-auto"><button type="button" id="btnRecommend" class="btn btn-outline-primary w-100">Empfehlung berechnen</button></div>' +
+      '</div><div id="recommendation" class="mt-3" aria-live="polite"></div></div>'
+    );
+  }
+
+  function setupHtml() {
+    const berlinerSelected = state.format === Formats.BERLINER ? ' selected' : '';
+    const roundRobinSelected = state.format === Formats.ROUND_ROBIN ? ' selected' : '';
+    return (
+      formatHelperHtml() +
       '<div class="card"><h2>Turnier anlegen</h2>' +
-      '<p class="hint">Berliner System: Nach jeder Runde werden Spieler mit gleichen Punkten untereinander per Los gepaart. ' +
-      'Gegner treffen nicht zweimal aufeinander, bei ungeradem Feld erhält der schwächste Spieler ein Freilos (3:0-Sätze, zählt als Sieg).</p>' +
       '<div class="form-grid row g-3 align-items-end">' +
-      '<div class="col-12 col-md-8 col-xl-9"><label class="form-label" for="tName">Turniername</label><input type="text" class="form-control" id="tName" placeholder="z. B. Vereinsturnier Sommersaison" value="' + esc(state.name) + '"></div>' +
-      '<div class="col-12 col-md-4 col-xl-3"><label class="form-label" for="tRounds">Runden</label><input type="number" class="form-control" id="tRounds" min="1" max="15" value="' + state.roundsTotal + '"></div>' +
+      '<div class="col-12"><label class="form-label" for="tName">Turniername</label><input type="text" class="form-control" id="tName" placeholder="z. B. Vereinsturnier Sommersaison" value="' + esc(state.name) + '"></div>' +
+      '<div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="tFormat">Format</label><select class="form-select" id="tFormat"><option value="berliner"' + berlinerSelected + '>Berliner System</option><option value="roundRobin"' + roundRobinSelected + '>Jeder gegen jeden</option></select></div>' +
+      '<div class="col-12 col-md-6 col-xl-4" id="tRoundsGroup"' + (state.format === Formats.ROUND_ROBIN ? ' hidden' : '') + '><label class="form-label" for="tRounds">Runden</label><input type="number" class="form-control" id="tRounds" min="1" max="15" value="' + state.roundsTotal + '"></div>' +
       '<div class="col-12 col-md-auto"><button id="btnStart" class="btn btn-primary w-100">Turnier starten</button></div>' +
       '</div>' +
+      '<p id="tFormatDescription" class="hint mt-3">' + formatDescription(state.format) + '</p>' +
       '<div class="mt-3"><label class="form-label" for="tPlayers">Spieler (ein Name pro Zeile, Reihenfolge = Setzliste)</label>' +
       '<textarea class="form-control" id="tPlayers" rows="7" placeholder="Max Mustermann&#10;Erika Musterfrau&#10;...">' + esc((state.players || []).map((p) => p.name).join('\n')) + '</textarea></div>' +
-      '<p class="hint mb-0 mt-2">Mindestens 3 Spieler. Empfohlene Rundenzahl: etwa die Hälfte der Spielerzahl (z. B. 5 Runden bei 8–12 Spielern).</p>' +
+      '<p class="hint mb-0 mt-2">Mindestens 3 Spieler. Beim Berliner System sind 1–15 Runden möglich; beim Rundenturnier ergibt sich die Rundenzahl aus der Spielerzahl.</p>' +
       '</div>'
     );
+  }
+
+  function updateSetupFormatVisibility() {
+    const formatInput = document.getElementById('tFormat');
+    const roundsGroup = document.getElementById('tRoundsGroup');
+    if (!formatInput || !roundsGroup) return;
+    roundsGroup.hidden = formatInput.value === Formats.ROUND_ROBIN;
+    document.getElementById('tFormatDescription').textContent = formatDescription(formatInput.value);
+  }
+
+  function recommendFormat() {
+    const playerCount = Number(document.getElementById('helperPlayers').value);
+    const availableMinutes = Number(document.getElementById('helperMinutes').value);
+    const tables = Number(document.getElementById('helperTables').value);
+    const matchMinutes = Number(document.getElementById('helperMatchMinutes').value);
+    try {
+      const result = Formats.recommendFormat(playerCount, availableMinutes, tables, matchMinutes);
+      const el = document.getElementById('recommendation');
+      el.dataset.format = result.format || '';
+      el.dataset.rounds = String(result.rounds);
+      if (!result.format) {
+        el.innerHTML = '<div class="alert alert-warning mb-0"><strong>Kein Format passt in die verfügbare Zeit.</strong><br>Jeder gegen jeden benötigt ca. ' + result.roundRobinMinutes + ' Minuten, schon eine Runde im Berliner System ca. ' + result.berlinerRoundMinutes + ' Minuten. Bitte mehr Zeit oder Tische einplanen.</div>';
+        return;
+      }
+      const rounds = result.rounds + (result.rounds === 1 ? ' Runde' : ' Runden');
+      const explanation = result.format === Formats.ROUND_ROBIN
+        ? 'Alle Spieler spielen einmal gegeneinander; die verfügbare Zeit reicht aus.'
+        : 'Jeder gegen jeden benötigt ca. ' + result.roundRobinMinutes + ' Minuten und passt daher nicht in die verfügbare Zeit.';
+      el.innerHTML = '<div class="alert alert-success"><strong>Empfehlung: ' + Formats.label(result.format) + ' mit ' + rounds + '</strong><br>Ca. ' + result.estimatedMinutes + ' Minuten. ' + explanation + '<br><button type="button" id="btnApplyRecommendation" class="btn btn-sm btn-primary mt-2">Empfehlung übernehmen</button></div>';
+    } catch (error) {
+      toast('Bitte gültige Angaben zu Spielern, Zeit, Tischen und Spieldauer machen.');
+    }
+  }
+
+  function applyRecommendation() {
+    const recommendation = document.getElementById('recommendation');
+    if (!recommendation.dataset.format) return;
+    document.getElementById('tFormat').value = recommendation.dataset.format;
+    document.getElementById('tRounds').value = recommendation.dataset.rounds;
+    updateSetupFormatVisibility();
+    toast('Empfehlung übernommen.');
   }
 
   function standingsTable(rows) {
@@ -813,19 +900,25 @@
   function startTournament() {
     if (isReadOnly()) return;
     const name = document.getElementById('tName').value.trim();
+    const format = document.getElementById('tFormat').value || Formats.BERLINER;
     const rounds = parseInt(document.getElementById('tRounds').value, 10);
     const players = parsePlayers(document.getElementById('tPlayers').value);
     if (players.length < 3) {
       toast('Mindestens 3 Spieler werden benötigt.');
       return;
     }
-    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 15) {
+    if (!Formats.isValidFormat(format)) {
+      toast('Bitte ein gültiges Turnierformat auswählen.');
+      return;
+    }
+    if (format === Formats.BERLINER && (!Number.isInteger(rounds) || rounds < 1 || rounds > 15)) {
       toast('Rundenzahl muss zwischen 1 und 15 liegen.');
       return;
     }
     state = defaultState();
     state.name = name;
-    state.roundsTotal = rounds;
+    state.format = format;
+    state.roundsTotal = format === Formats.ROUND_ROBIN ? Formats.roundsFor(format, players.length) : rounds;
     state.players = players;
     state.started = true;
     state.currentRound = 1;
@@ -870,7 +963,7 @@
   }
 
   function addPlayer() {
-    if (isReadOnly()) return;
+    if (isReadOnly() || state.format !== Formats.BERLINER) return;
     const input = document.getElementById('addName');
     const name = input.value.trim();
     if (!name) {
@@ -949,7 +1042,7 @@
         if (!isValidState(parsed)) {
           throw new Error('ungültiges Format');
         }
-        state = parsed;
+        state = normalizeState(parsed);
         save();
         toast('Turnier importiert.');
         render();
@@ -984,6 +1077,8 @@
     if (copyTarget) {
       copyCode(copyTarget);
     } else if (t.id === 'btnStart') startTournament();
+    else if (t.id === 'btnRecommend') recommendFormat();
+    else if (t.id === 'btnApplyRecommendation') applyRecommendation();
     else if (t.id === 'btnCloseRound') closeRound();
     else if (t.id === 'btnAddPlayer') addPlayer();
     else if (t.id === 'btnExport') exportJson();
@@ -1007,7 +1102,15 @@
     const t = e.target;
     if (t.dataset.result !== undefined) {
       setResult(parseInt(t.dataset.result, 10), t.value);
+    } else if (t.id === 'tFormat') {
+      updateSetupFormatVisibility();
     }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'tPlayers') return;
+    const count = e.target.value.split('\n').map((name) => name.trim()).filter(Boolean).length;
+    if (count > 0) document.getElementById('helperPlayers').value = String(count);
   });
 
   document.addEventListener('keydown', (e) => {
