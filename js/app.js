@@ -26,6 +26,8 @@
     phase: 'main',
     groups: null,
     bracket: null,
+    losersBracket: null,
+    tierBrackets: [],
     ladder: null,
   });
 
@@ -436,11 +438,12 @@
         return globalThis.Knockout.computeKnockoutStandings(state.players, state.matches, state.format);
       case Formats.GROUPS_KNOCKOUT:
       case Formats.GROUP_MEDALS:
-      case Formats.GIANT_RR_BRACKETS:
-      case Formats.GIANT_RR_GROUPS:
         if (state.groups && state.groups.groups) {
           return globalThis.Groups.computeOverallStandings(state.groups, state.matches);
         }
+        return Berliner.computeStandings(state.players, state.matches);
+      case Formats.GIANT_RR_BRACKETS:
+      case Formats.GIANT_RR_GROUPS:
         return Berliner.computeStandings(state.players, state.matches);
       case Formats.LADDER:
         if (state.ladder) {
@@ -612,42 +615,37 @@
     advanceBracket();
   }
 
+  function appendBracketMatches(bracket, bracketName, roundOffset, tier) {
+    for (let r = 0; r < bracket.rounds.length; r++) {
+      for (const match of bracket.rounds[r]) {
+        const appended = {
+          round: roundOffset + r + 1,
+          p1: match.p1 ? match.p1.id : null,
+          p2: match.p2 ? match.p2.id : null,
+          winner: match.winner || null,
+          sets: match.sets || null,
+          bye: match.bye === true,
+          pending: match.pending === true,
+          bracket: bracketName,
+          bracketRound: r,
+          slot: match.slot,
+        };
+        if (tier !== undefined) appended.tier = tier;
+        state.matches.push(appended);
+      }
+    }
+  }
+
   function generateDoubleEliminationPairings() {
     if (state.currentRound === 1 && !state.bracket) {
-      const bracket = globalThis.Knockout.createDoubleEliminationBracket(state.players);
-      state.bracket = bracket;
-      for (let r = 0; r < bracket.winners.rounds.length; r++) {
-        for (const match of bracket.winners.rounds[r]) {
-          if (match.p1 && match.p2) {
-            state.matches.push({
-              round: r + 1,
-              p1: match.p1.id,
-              p2: match.p2.id,
-              winner: match.bye ? match.winner : null,
-              sets: null,
-              bye: match.bye || false,
-              bracket: 'winners',
-              bracketRound: r,
-              slot: match.slot,
-            });
-          } else if (match.bye) {
-            state.matches.push({
-              round: r + 1,
-              p1: match.p1.id,
-              p2: null,
-              winner: match.winner,
-              sets: null,
-              bye: true,
-              bracket: 'winners',
-              bracketRound: r,
-              slot: match.slot,
-            });
-          }
-        }
-      }
-      state.roundsTotal = bracket.winners.totalRounds + bracket.losers.totalRounds + 1;
+      const doubleBracket = globalThis.Knockout.createDoubleEliminationBracket(state.players);
+      state.bracket = doubleBracket.winners;
+      state.losersBracket = null;
+      state.phase = 'winners';
+      state.roundsTotal = Formats.roundsFor(Formats.DOUBLE_ELIMINATION, state.players.length);
+      appendBracketMatches(state.bracket, 'winners', 0);
     }
-    advanceBracket();
+    advanceDoubleElimination();
   }
 
   function advanceBracket() {
@@ -655,31 +653,43 @@
     if (state.format === Formats.SINGLE_ELIMINATION) {
       advanceSingleEliminationBracket();
     } else if (state.format === Formats.DOUBLE_ELIMINATION) {
-      advanceSingleEliminationBracket();
+      advanceDoubleElimination();
     }
   }
 
-  function advanceSingleEliminationBracket() {
-    if (!state.bracket || !state.bracket.rounds) return;
-    const bracket = state.bracket;
+  function advanceBracketRounds(bracket, bracketName, tier) {
+    if (!bracket || !bracket.rounds) return;
+    const bracketMatches = state.matches.filter((m) =>
+      m.bracket === bracketName && (tier === undefined || m.tier === tier)
+    );
     for (let r = 0; r < bracket.rounds.length - 1; r++) {
-      const currentMatches = state.matches.filter((m) => m.bracket === 'main' && m.bracketRound === r);
-      const nextMatches = state.matches.filter((m) => m.bracket === 'main' && m.bracketRound === r + 1);
+      const currentMatches = bracketMatches.filter((m) => m.bracketRound === r);
+      const nextMatches = bracketMatches.filter((m) => m.bracketRound === r + 1);
       for (const nextMatch of nextMatches) {
-        if (nextMatch.p1 && nextMatch.p2) continue;
+        if (nextMatch.p1 && nextMatch.p2) {
+          nextMatch.pending = false;
+          continue;
+        }
         const source1 = currentMatches.find((m) => m.slot === nextMatch.slot * 2);
         const source2 = currentMatches.find((m) => m.slot === nextMatch.slot * 2 + 1);
         const w1 = source1 ? getMatchWinner(source1) : null;
         const w2 = source2 ? getMatchWinner(source2) : null;
-        if (w1 && !nextMatch.p1) {
-          nextMatch.p1 = w1;
-          nextMatch.pending = false;
-        }
-        if (w2 && !nextMatch.p2) {
-          nextMatch.p2 = w2;
-          nextMatch.pending = false;
-        }
+        if (w1 && !nextMatch.p1) nextMatch.p1 = w1;
+        if (w2 && !nextMatch.p2) nextMatch.p2 = w2;
+        nextMatch.pending = !(nextMatch.p1 && nextMatch.p2);
       }
+    }
+  }
+
+  function advanceSingleEliminationBracket() {
+    advanceBracketRounds(state.bracket, 'main');
+  }
+
+  function advanceDoubleElimination() {
+    if (state.phase === 'winners') {
+      advanceBracketRounds(state.bracket, 'winners');
+    } else if (state.phase === 'losers' && state.losersBracket) {
+      advanceBracketRounds(state.losersBracket, 'losers');
     }
   }
 
@@ -687,6 +697,90 @@
     if (match.bye) return match.p1;
     if (match.winner === null) return null;
     return match.winner;
+  }
+
+  function startDoubleGrandFinal(loserId) {
+    const finalRound = state.bracket.totalRounds - 1;
+    const winnersFinal = state.matches.find((m) => m.bracket === 'winners' && m.bracketRound === finalRound);
+    const winnerId = winnersFinal ? getMatchWinner(winnersFinal) : null;
+    if (!winnerId || !loserId) return false;
+    const round = state.currentRound + 1;
+    state.phase = 'grandFinal';
+    state.matches.push({
+      round,
+      p1: winnerId,
+      p2: loserId,
+      winner: null,
+      sets: null,
+      bracket: 'grandFinal',
+      slot: 0,
+      pending: false,
+      reset: false,
+    });
+    state.currentRound = round;
+    state.roundsTotal = round;
+    save();
+    render();
+    toast('Das Finale steht fest.');
+    return true;
+  }
+
+  function advanceDoubleEliminationPhase() {
+    if (state.phase === 'winners' && state.currentRound >= state.bracket.totalRounds) {
+      const losers = state.matches
+        .filter((m) => m.bracket === 'winners' && m.p2 && m.winner !== null && !m.bye)
+        .map((m) => {
+          const loserId = m.winner === m.p1 ? m.p2 : m.p1;
+          const player = state.players.find((p) => p.id === loserId);
+          return Object.assign({}, player, { eliminationRound: m.bracketRound + 1 });
+        });
+      if (losers.length > 1) {
+        const offset = state.bracket.totalRounds;
+        state.losersBracket = globalThis.Knockout.createDoubleEliminationLosersBracket(losers);
+        state.phase = 'losers';
+        appendBracketMatches(state.losersBracket, 'losers', offset);
+        state.currentRound = offset + 1;
+        state.roundsTotal = offset + state.losersBracket.totalRounds + 1;
+        save();
+        render();
+        toast('Gewinner-Baum beendet — Verlierer-Baum startet.');
+        return true;
+      }
+      return startDoubleGrandFinal(losers.length === 1 ? losers[0].id : null);
+    }
+    if (state.phase === 'losers' && state.losersBracket) {
+      const lastRound = state.bracket.totalRounds + state.losersBracket.totalRounds;
+      if (state.currentRound >= lastRound) {
+        const finalRound = state.losersBracket.totalRounds - 1;
+        const losersFinal = state.matches.find((m) => m.bracket === 'losers' && m.bracketRound === finalRound);
+        return startDoubleGrandFinal(losersFinal ? getMatchWinner(losersFinal) : null);
+      }
+    }
+    if (state.phase === 'grandFinal') {
+      const finalMatch = state.matches.find((m) => m.round === state.currentRound && m.bracket === 'grandFinal' && !m.reset);
+      if (finalMatch && finalMatch.winner === finalMatch.p2) {
+        const round = state.currentRound + 1;
+        state.phase = 'reset';
+        state.matches.push({
+          round,
+          p1: finalMatch.p1,
+          p2: finalMatch.p2,
+          winner: null,
+          sets: null,
+          bracket: 'grandFinal',
+          slot: 0,
+          pending: false,
+          reset: true,
+        });
+        state.currentRound = round;
+        state.roundsTotal = round;
+        save();
+        render();
+        toast('Beide Finalisten haben eine Niederlage — Reset-Match startet.');
+        return true;
+      }
+    }
+    return false;
   }
 
   function generateGroupsPairings() {
@@ -772,27 +866,7 @@
   }
 
   function advanceFinalsBracket() {
-    if (!state.bracket || !state.bracket.rounds) return;
-    const bracket = state.bracket;
-    for (let r = 0; r < bracket.rounds.length - 1; r++) {
-      const currentMatches = state.matches.filter((m) => m.bracket === 'finals' && m.bracketRound === r);
-      const nextMatches = state.matches.filter((m) => m.bracket === 'finals' && m.bracketRound === r + 1);
-      for (const nextMatch of nextMatches) {
-        if (nextMatch.p1 && nextMatch.p2) continue;
-        const source1 = currentMatches.find((m) => m.slot === nextMatch.slot * 2);
-        const source2 = currentMatches.find((m) => m.slot === nextMatch.slot * 2 + 1);
-        const w1 = source1 ? getMatchWinner(source1) : null;
-        const w2 = source2 ? getMatchWinner(source2) : null;
-        if (w1 && !nextMatch.p1) {
-          nextMatch.p1 = w1;
-          nextMatch.pending = false;
-        }
-        if (w2 && !nextMatch.p2) {
-          nextMatch.p2 = w2;
-          nextMatch.pending = false;
-        }
-      }
-    }
+    advanceBracketRounds(state.bracket, 'finals');
   }
 
   function generateGiantRrPairings() {
@@ -827,6 +901,9 @@
         });
       }
     }
+    if (state.phase === 'tier' && state.format === Formats.GIANT_RR_BRACKETS) {
+      advanceTierBrackets();
+    }
   }
 
   function generateTierPhase() {
@@ -835,42 +912,14 @@
     const tiers = globalThis.Groups.selectTierPlayers(overallStandings, tierSize);
     const poolRounds = state.formatOptions.poolRounds;
     let maxTierRounds = 0;
+    if (state.format === Formats.GIANT_RR_BRACKETS) state.tierBrackets = [];
     for (let t = 0; t < tiers.length; t++) {
       const tierPlayers = tiers[t];
       if (tierPlayers.length < 2) continue;
       if (state.format === Formats.GIANT_RR_BRACKETS) {
         const bracket = globalThis.Knockout.createSingleEliminationBracket(tierPlayers);
-        for (let r = 0; r < bracket.rounds.length; r++) {
-          for (const match of bracket.rounds[r]) {
-            if (match.p1 && match.p2) {
-              state.matches.push({
-                round: poolRounds + r + 1,
-                p1: match.p1.id,
-                p2: match.p2.id,
-                winner: match.bye ? match.winner : null,
-                sets: null,
-                bye: match.bye || false,
-                bracket: 'tier',
-                bracketRound: r,
-                slot: match.slot,
-                tier: t,
-              });
-            } else if (match.bye) {
-              state.matches.push({
-                round: poolRounds + r + 1,
-                p1: match.p1.id,
-                p2: null,
-                winner: match.winner,
-                sets: null,
-                bye: true,
-                bracket: 'tier',
-                bracketRound: r,
-                slot: match.slot,
-                tier: t,
-              });
-            }
-          }
-        }
+        state.tierBrackets[t] = bracket;
+        appendBracketMatches(bracket, 'tier', poolRounds, t);
         maxTierRounds = Math.max(maxTierRounds, bracket.totalRounds);
       } else {
         const groupStage = globalThis.Groups.createGroupStage(tierPlayers, { groupCount: 1 });
@@ -890,6 +939,12 @@
     }
     state.roundsTotal = poolRounds + maxTierRounds;
     state.currentRound = poolRounds + 1;
+  }
+
+  function advanceTierBrackets() {
+    for (let t = 0; t < state.tierBrackets.length; t++) {
+      advanceBracketRounds(state.tierBrackets[t], 'tier', t);
+    }
   }
 
   function generateSingleMatchPairings() {
@@ -1140,6 +1195,10 @@
       finals: 'Finalrunde',
       pool: 'Vorrunde',
       tier: 'Finalrunde',
+      winners: 'Gewinner-Baum',
+      losers: 'Verlierer-Baum',
+      grandFinal: 'Finale',
+      reset: 'Reset-Match',
     };
     return labels[phase] || phase;
   }
@@ -1749,6 +1808,12 @@
       advanceBracket();
     }
 
+    if (state.format === Formats.DOUBLE_ELIMINATION && advanceDoubleEliminationPhase()) return;
+
+    if (state.format === Formats.GIANT_RR_BRACKETS && state.phase === 'tier') {
+      advanceTierBrackets();
+    }
+
     if (state.format === Formats.GROUPS_KNOCKOUT && state.phase === 'group') {
       const groupRounds = state.groups.totalGroupRounds;
       if (state.currentRound >= groupRounds) {
@@ -1802,6 +1867,9 @@
     }
     if (state.format === Formats.GROUPS_KNOCKOUT && state.phase === 'finals') {
       advanceFinalsBracket();
+    }
+    if (state.format === Formats.GIANT_RR_BRACKETS && state.phase === 'tier') {
+      advanceTierBrackets();
     }
     save();
     render();

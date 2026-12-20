@@ -118,7 +118,9 @@
       }
       case DOUBLE_ELIMINATION: {
         const size = nextPowerOfTwo(playerCount);
-        return Math.log2(size) * 2;
+        const winnerRounds = Math.log2(size);
+        const loserRounds = playerCount <= 2 ? 0 : Math.log2(nextPowerOfTwo(playerCount - 1));
+        return winnerRounds + loserRounds + 1;
       }
       case SINGLE_MATCH:
         return 1;

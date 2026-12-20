@@ -128,24 +128,20 @@
     return { rounds, totalRounds, bracketSize };
   }
 
+  function doubleEliminationLoserRounds(playerCount) {
+    if (playerCount <= 2) return 0;
+    return Math.log2(nextPowerOfTwo(playerCount - 1)) | 0;
+  }
+
   function createDoubleEliminationBracket(players) {
     const count = players.length;
     if (count < 2) return { winners: null, losers: null, grandFinal: null };
     const winners = createSingleEliminationBracket(players);
-    const loserCount = nextPowerOfTwo(count) - 1;
     const losers = {
       rounds: [],
-      totalRounds: Math.max(0, (Math.log2(nextPowerOfTwo(count)) | 0) * 2 - 1),
-      bracketSize: loserCount,
+      totalRounds: doubleEliminationLoserRounds(count),
+      bracketSize: nextPowerOfTwo(Math.max(1, count - 1)),
     };
-    for (let r = 0; r < losers.totalRounds; r++) {
-      const matchCount = Math.max(1, Math.floor((nextPowerOfTwo(count) - 1) / Math.pow(2, Math.ceil((r + 1) / 2))));
-      const round = [];
-      for (let i = 0; i < matchCount; i++) {
-        round.push({ p1: null, p2: null, winner: null, sets: null, bracket: 'losers', slot: i, pending: true });
-      }
-      losers.rounds.push(round);
-    }
     const grandFinal = {
       p1: null,
       p2: null,
@@ -157,6 +153,15 @@
       reset: false,
     };
     return { winners, losers, grandFinal };
+  }
+
+  function createDoubleEliminationLosersBracket(losers) {
+    const sorted = losers.slice().sort((a, b) =>
+      (b.eliminationRound || 0) - (a.eliminationRound || 0) ||
+      (a.seed || 9999) - (b.seed || 9999)
+    );
+    const seeded = sorted.map((player, index) => Object.assign({}, player, { seed: index + 1 }));
+    return createSingleEliminationBracket(seeded);
   }
 
   function computeKnockoutStandings(players, matches, format) {
@@ -226,6 +231,8 @@
     advanceSingleElimination,
     createConsolationBracket,
     createDoubleEliminationBracket,
+    createDoubleEliminationLosersBracket,
+    doubleEliminationLoserRounds,
     computeKnockoutStandings,
   };
 

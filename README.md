@@ -122,6 +122,24 @@ node test/app.smoke.js
 
 Geprüft werden u. a. vollständige Runden, keine Wiederholungspaarungen, Freilos- und Buchholz-Wertung, Rundenturniere mit geradem und ungeradem Feld, K.o.-Bäume mit Seeding und Freilosen, Doppel-K.o.-Wertung, Schlangen-Setzliste und Gruppenwertung (inkl. direktem Vergleich), Qualifikanten-Auswahl, Schweizer Paarungen nach Punktgruppen mit Sonneborn-Berger, Leiter-Auf- und -Abstieg, Doppel-Team-Wertung, die Format-Empfehlung, WebRTC-Codeverarbeitung, QR-Erzeugung und jsQR-Decoding, Kamera-Loop, Synchronisation mit mehreren Zuschauern sowie die read-only-Zuschaueransicht.
 
+Alle Node-Tests lassen sich gebündelt ausführen:
+
+```bash
+npm run test:unit
+```
+
+### Playwright-End-to-End-Tests und Screenshots
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm test` führt beide Testarten aus. Die 13 Playwright-Szenarien spielen alle 12 Formate über die echte Oberfläche bis zum Endstand. Die Leiter wird mit einer Herausforderung, Auf-/Abstieg und Tabellenprüfung getestet, da sie kein festes Turnierende hat. Ein zusätzliches Szenario deckt Finale und Reset-Match im Doppel-K.o. ab.
+
+Pro Format werden ein Start-Screenshot und ein Screenshot der Endtabelle unter `test-results/**/screenshots/` gespeichert. Der Workflow `.github/workflows/playwright.yml` führt Unit- und E2E-Tests bei Pushes, Pull Requests und manueller Auslösung aus. Screenshots und Testergebnisse werden auch bei Fehlern als GitHub-Artefakt `turnier-screenshots-*` für 14 Tage hochgeladen. Der lokale Testserver bindet ausschließlich an `127.0.0.1`.
+
 ## Projektstruktur
 
 ```
@@ -139,5 +157,7 @@ js/multiuser.js     Serverlose WebRTC-Kopplung und komprimiertes QR-Signaling
 js/qr-view.js       Lokale QR-SVG-Erzeugung mit Overflow-Fallback
 js/qr-scanner.js    Kamera-Zugriff und jsQR-Decoding
 js/app.js           UI-Logik, Persistenz, Import/Export, QR-Dialoge und Live-Ansichten
-test/               Node-Tests für Turnierlogik, Multiuser, QR und UI
+playwright.config.js Playwright-Konfiguration und loopback-only Webserver
+.github/workflows/  GitHub Actions für Unit-, E2E-Tests und Screenshot-Artefakte
+test/               Node-Tests, Testserver und Playwright-Szenarien
 ```
