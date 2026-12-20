@@ -951,7 +951,7 @@
 
   function renderFormatBadge() {
     const el = document.getElementById('formatBadge');
-    if (el) el.textContent = Formats.label(state.format);
+    if (el) el.textContent = state.started ? Formats.label(state.format) : Formats.ALL_FORMATS.length + ' Turnierformate';
   }
 
   function renderMeta() {
