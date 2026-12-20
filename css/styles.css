@@ -220,7 +220,7 @@ body {
 .tabs .nav-link:hover { color: #fff; background: rgba(255, 255, 255, 0.08); transform: translateY(-1px); }
 .tabs .nav-link.active { color: var(--navy-deep); background: var(--volt); box-shadow: 0 0.25rem 0 var(--accent-bright); }
 .tabs .nav-link.active .tab-index { color: var(--accent); }
-.tabs .privacy-link { margin-left: 0.35rem; border-color: rgba(255, 255, 255, 0.16); }
+.tabs .legal-link { margin-left: 0.35rem; border-color: rgba(255, 255, 255, 0.16); }
 .actions { flex-wrap: wrap; margin-left: auto; padding: 0 0 0.85rem; }
 .actions .btn { white-space: nowrap; }
 
@@ -599,7 +599,7 @@ tr.leader td:first-child { border-left: 4px solid var(--win); }
 }
 
 .privacy-section .container-xxl { position: relative; max-width: 1240px; }
-.privacy-card { padding: 2rem; color: var(--ink); background: #fff; border-radius: 1.25rem; box-shadow: 0.5rem 0.5rem 0 rgba(217, 249, 157, 0.35); }
+.privacy-card { padding: 2rem; scroll-margin-top: 1rem; color: var(--ink); background: #fff; border-radius: 1.25rem; box-shadow: 0.5rem 0.5rem 0 rgba(217, 249, 157, 0.35); }
 .privacy-heading { display: flex; align-items: flex-start; gap: 1rem; max-width: 60rem; }
 .privacy-heading h2 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.25rem); font-weight: 850; letter-spacing: -0.04em; line-height: 1.15; }
 .privacy-heading p { margin: 0.65rem 0 0; color: var(--muted); }
@@ -617,7 +617,17 @@ tr.leader td:first-child { border-left: 4px solid var(--win); }
 .privacy-details-content { padding: 0 1.1rem 0.35rem; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
 .privacy-details-content p { margin-bottom: 0.75rem; }
 .privacy-details-content strong { color: var(--ink); }
+.imprint-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding: 1.25rem 2rem; scroll-margin-top: 1rem; color: #fff; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); border-left: 4px solid var(--volt); border-radius: 1rem; }
+.imprint-card .eyebrow { margin-bottom: 0.2rem; color: var(--volt); }
+.imprint-card h2 { margin: 0; font-size: 1.35rem; font-weight: 800; }
+.imprint-card p { margin: 0; color: #d9e5e9; }
+.imprint-card p + p { margin-top: 0.25rem; }
+.imprint-card strong { color: #fff; }
+.imprint-card a { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--volt); font-weight: 750; text-underline-offset: 0.2em; }
+.imprint-card a:hover { color: #fff; }
+.imprint-card :focus-visible { outline-color: var(--volt); }
 .footer-base { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.5rem 0.25rem 0; color: #bdd0d7; font-size: 0.85rem; }
+.footer-links { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .footer-base a { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.4rem; color: var(--volt); font-weight: 750; text-decoration: none; }
 .footer-base a:hover { color: #fff; text-decoration: underline; }
 
@@ -662,7 +672,7 @@ tr.leader td:first-child { border-left: 4px solid var(--win); }
   .header-status .meta { flex-basis: 100%; font-size: 0.8rem; }
   .tabs { margin-right: -1rem; padding-right: 1rem; }
   .tabs .nav-link { padding: 0.6rem 0.75rem; font-size: 0.88rem; }
-  .tabs .privacy-link { margin-left: 0; }
+  .tabs .legal-link { margin-left: 0; }
   .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; padding: 0 0 1rem; }
   .actions .btn { width: 100%; }
   main.container-xxl { padding-right: 1rem !important; padding-left: 1rem !important; }
@@ -688,6 +698,7 @@ tr.leader td:first-child { border-left: 4px solid var(--win); }
   .app-toast { bottom: max(1rem, env(safe-area-inset-bottom)); width: max-content; }
   .privacy-section { margin-top: 1rem; padding-top: 1.5rem; }
   .privacy-card { padding: 1.25rem; box-shadow: 0.3rem 0.3rem 0 rgba(217, 249, 157, 0.35); }
+  .imprint-card { align-items: flex-start; flex-direction: column; padding: 1.1rem 1.25rem; }
   .privacy-heading { gap: 0.75rem; }
   .privacy-icon { width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; }
   .privacy-icon svg { width: 1.5rem; height: 1.5rem; }

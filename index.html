@@ -50,7 +50,8 @@
           <button type="button" data-tab="tabelle" class="tab nav-link"><span class="tab-index" aria-hidden="true">02</span>Tabelle</button>
           <button type="button" data-tab="verlauf" class="tab nav-link"><span class="tab-index" aria-hidden="true">03</span>Verlauf</button>
           <button type="button" data-tab="multiuser" class="tab nav-link"><span class="tab-index" aria-hidden="true">04</span>Multiuser</button>
-          <a class="nav-link privacy-link" href="#datenschutz"><span class="tab-index" aria-hidden="true">05</span>Datenschutz</a>
+          <a class="nav-link legal-link" href="#datenschutz"><span class="tab-index" aria-hidden="true">05</span>Datenschutz</a>
+          <a class="nav-link legal-link" href="#impressum"><span class="tab-index" aria-hidden="true">06</span>Impressum</a>
         </nav>
         <div id="headerActions" class="collapse d-lg-flex actions justify-content-lg-end gap-2">
           <button type="button" id="btnExport" class="btn btn-header" title="Turnier als JSON sichern">Export</button>
@@ -84,9 +85,9 @@
     <section id="tab-multiuser" class="tab-panel" aria-label="Multiuser" hidden></section>
   </main>
 
-  <footer id="datenschutz" class="privacy-section no-print" aria-labelledby="privacyTitle">
+  <footer class="privacy-section no-print">
     <div class="container-xxl">
-      <section class="privacy-card">
+      <section id="datenschutz" class="privacy-card" aria-labelledby="privacyTitle">
         <div class="privacy-heading">
           <div class="privacy-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.9 8.1 7 10 4.1-1.9 7-5.4 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg>
@@ -123,8 +124,22 @@
           </div>
         </details>
       </section>
+      <section id="impressum" class="imprint-card" aria-labelledby="imprintTitle">
+        <div>
+          <span class="eyebrow">Rechtliches</span>
+          <h2 id="imprintTitle">Impressum</h2>
+        </div>
+        <div class="imprint-contact">
+          <p><strong>Betreiber:</strong> Martin Schneider</p>
+          <p><strong>E-Mail:</strong> <a href="mailto:Ping@outsmartin.de">Ping@outsmartin.de</a></p>
+        </div>
+      </section>
       <div class="footer-base">
         <span><span aria-hidden="true">🏓</span> Mit Leidenschaft für den Vereinssport</span>
+        <nav class="footer-links" aria-label="Rechtliches">
+          <a href="#datenschutz">Datenschutz</a>
+          <a href="#impressum">Impressum</a>
+        </nav>
         <a href="#mainContent">Nach oben <span aria-hidden="true">↑</span></a>
       </div>
     </div>
