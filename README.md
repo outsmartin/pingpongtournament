@@ -30,8 +30,9 @@ Eine eigenständige Turniersoftware für Tischtennis mit **12 Turnierformaten** 
 - **Spielernachmeldung** während des laufenden Turniers (Start mit 0 Punkten ab nächster Runde)
 - **Multiuser ohne Server**: Ein Host erfasst zentral, mehrere Zuschauer empfangen den Stand direkt per WebRTC und sehen eine mobil optimierte read-only-Ansicht
 - **QR-Kopplung**: Offer- und Antwort-Code werden als QR-Codes angezeigt und mit der Handykamera gescannt; Textcodes bleiben als Fallback erhalten
-- **Bootstrap-Oberfläche**: responsive Navigation, Formulare und Tabellen für Smartphone, Tablet und Desktop
-- **Gut lesbare Typografie**: 17 px Basis auf dem Handy, 18 px ab Tablet, kräftigere Kontraste und große Touch-Flächen
+- **Sportliches Vereinsdesign**: responsive Navigation, Karten, Formulare und Tabellen mit Tischtennis-Motiven für Smartphone, Tablet und Desktop
+- **Gut lesbare Typografie**: 17 px Basis auf dem Handy, 18 px ab Tablet, kräftige Kontraste und große Touch-Flächen
+- **Datenschutz auf einen Blick**: verständliche Hinweise zu lokaler Speicherung, fehlendem Tracking und optionaler Direktverbindung direkt in der Oberfläche
 - **Export/Import** des Turniers als JSON, Tabelle als CSV, Druckansicht
 - Turnierdaten werden im Offline-/Host-Modus automatisch im Browser (`localStorage`) gespeichert
 
@@ -51,7 +52,13 @@ Je nach Browser muss WebRTC über `localhost` oder HTTPS verfügbar sein. Das be
 
 Die Oberfläche nutzt Bootstrap-Container, Grid, Navigation, Formulare und responsive Tabellen. Unterhalb des `lg`-Breakpoints lassen sich die Header-Aktionen über **Aktionen** ein- und ausblenden. Breite Tabellen werden horizontal scrollbar, statt Schrift und Ergebnisse zusammenzudrücken.
 
-Die eigene Typografie-Schicht in `css/styles.css` verwendet 17 px Basis auf dem Handy und 18 px ab 768 px, dunkle Sekundärtexte, größere Überschriften sowie mindestens 44 px hohe Buttons und Formularfelder. Bootstrap und seine MIT-Lizenz liegen unter `vendor/bootstrap/`.
+Die eigene Gestaltung in `css/styles.css` verwendet 17 px Basis auf dem Handy und 18 px ab 768 px, dunkle Sekundärtexte, größere Überschriften sowie mindestens 44 px hohe Buttons und Formularfelder. Bootstrap und seine MIT-Lizenz liegen unter `vendor/bootstrap/`.
+
+## Datenschutz
+
+Turnierdaten werden im Offline-/Host-Modus ausschließlich im `localStorage` des verwendeten Browsers gespeichert. Die App verwendet keine Cookies, Analyse- oder Werbedienste und lädt keine externen Schriften oder Skripte. Über JSON-Export und „Neu“ behalten Nutzer die Kontrolle über ihre lokalen Daten.
+
+Die optionale Multiuser-Funktion überträgt Daten nur nach ausdrücklichem Start und erfolgreicher Kopplung direkt per WebRTC an die verbundenen Geräte. Dabei ist kein zentraler Turnier-Server erforderlich; ein optional selbst konfigurierter TURN-Server kann Verkehr weiterleiten. Die Kamera wird nur für das ausdrückliche Scannen von QR-Codes verwendet. Beim Online-Abruf der statischen Seite verarbeitet der jeweilige Webhoster technisch bedingt Verbindungsdaten wie die IP-Adresse. Diese Hinweise stehen auch im Datenschutz-Bereich der Oberfläche.
 
 ## Multiuser mit QR-Code (serverlos)
 
@@ -109,6 +116,7 @@ node test/swiss.test.js
 node test/ladder-doubles.test.js
 node test/multiuser.test.js
 node test/qr.test.js
+node test/layout.test.js
 node test/app.smoke.js
 ```
 
