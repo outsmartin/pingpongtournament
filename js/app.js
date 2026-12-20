@@ -1105,9 +1105,10 @@
         : 'Ergebnis eintragen: 3:0–3:2 = Sieg Spieler 1, 0:3–2:3 = Sieg Spieler 2.';
       const phaseLabel = state.phase && state.phase !== 'main' ? ' · ' + phaseLabelText(state.phase) : '';
       html +=
-        '<div class="card"><div class="round-nav">' +
-        '<span class="round-title">Runde ' + state.currentRound + ' von ' + state.roundsTotal + phaseLabel + '</span>' +
-        '<span class="progress">' + done + ' von ' + total + ' Spielen eingetragen</span>' +
+        '<div class="card round-card"><div class="round-nav">' +
+        '<div class="round-heading"><span class="card-kicker">Aktuelles Match</span>' +
+        '<span class="round-title">Runde ' + state.currentRound + ' von ' + state.roundsTotal + phaseLabel + '</span></div>' +
+        '<span class="round-progress">' + done + ' von ' + total + ' Spielen eingetragen</span>' +
         closeControl + '</div>' +
         '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr><th></th><th>Spieler 1</th><th></th><th>Spieler 2</th><th>Ergebnis</th></tr></thead>' +
         '<tbody>' + matchTableRows(state.currentRound, !isReadOnly()) + '</tbody></table></div>' +
@@ -1129,7 +1130,7 @@
       html += renderGroupTables();
     }
 
-    html += '<div class="card"><h2>Aktuelle Tabelle</h2>' + standingsTable(standings()) + '</div>';
+    html += '<div class="card standings-card"><span class="card-kicker">Live-Wertung</span><h2>Aktuelle Tabelle</h2>' + standingsTable(standings()) + '</div>';
     el.innerHTML = html;
   }
 
@@ -1199,8 +1200,8 @@
 
   function formatHelperHtml() {
     return (
-      '<div class="card"><h2>Welches Format passt?</h2>' +
-      '<p class="hint">Angaben zu Spielern und verfügbarer Zeit machen. Die Schätzung berücksichtigt Tische und Spieldauer: Reicht die Zeit für alle Paarungen, wird „Jeder gegen jeden“ empfohlen, sonst das Berliner System mit passender Rundenzahl.</p>' +
+      '<div class="card format-helper-card"><span class="card-kicker">Format-Finder</span><h2>Welches Format passt?</h2>' +
+      '<p class="hint">Gib Spielerzahl und verfügbare Zeit an. Die Schätzung berücksichtigt Tische und Spieldauer: Reicht die Zeit für alle Paarungen, wird „Jeder gegen jeden“ empfohlen, sonst das Berliner System mit passender Rundenzahl.</p>' +
       '<div class="row g-3 align-items-end">' +
       '<div class="col-6 col-md-3"><label class="form-label" for="helperPlayers">Spieler</label><input type="number" class="form-control" id="helperPlayers" min="3" value="' + (state.players.length || 8) + '"></div>' +
       '<div class="col-6 col-md-3"><label class="form-label" for="helperMinutes">Zeit in Minuten</label><input type="number" class="form-control" id="helperMinutes" min="1" value="60"></div>' +
@@ -1264,7 +1265,8 @@
 
     return (
       formatHelperHtml() +
-      '<div class="card"><h2>Turnier anlegen</h2>' +
+      '<div class="card setup-card"><span class="card-kicker">Dein nächstes Turnier</span><h2>Turnier anlegen</h2>' +
+      '<p class="hint">Namen eintragen, Format wählen und direkt die erste Runde auslosen.</p>' +
       '<div class="form-grid row g-3 align-items-end">' +
       '<div class="col-12"><label class="form-label" for="tName">Turniername</label><input type="text" class="form-control" id="tName" placeholder="z. B. Vereinsturnier Sommersaison" value="' + esc(state.name) + '"></div>' +
       '<div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="tFormat">Format</label><select class="form-select" id="tFormat">' + formatOptions + '</select></div>' +
@@ -1412,7 +1414,7 @@
       return;
     }
 
-    el.innerHTML = '<div class="card"><h2>Tabelle' + (state.finished ? ' (Endstand)' : '') + '</h2>' +
+    el.innerHTML = '<div class="card standings-card"><span class="card-kicker">Alle Platzierungen</span><h2>Tabelle' + (state.finished ? ' (Endstand)' : '') + '</h2>' +
       '<p class="hint">Rangfolge: Punkte · Buchholz (Punkte der Gegner) · Satzverhältnis · Setzposition.</p>' +
       standingsTable(standings()) + '</div>';
   }
@@ -1432,7 +1434,7 @@
       if (!rounds.includes(m.round)) rounds.push(m.round);
     }
     rounds.sort((a, b) => a - b);
-    let html = '<div class="card"><h2>Verlauf</h2>' +
+    let html = '<div class="card history-card"><span class="card-kicker">Jeder Ballwechsel</span><h2>Verlauf</h2>' +
       '<p class="hint">' + (isReadOnly() ? 'Live-Verlauf vom Host — im Zuschauer-Modus nicht veränderbar.' : 'Abgeschlossene Ergebnisse können hier korrigiert werden — Tabelle und Buchholz rechnen sofort neu.') + '</p>';
     for (const r of rounds) {
       const label = r === state.currentRound && !state.finished
@@ -1938,7 +1940,14 @@
   document.getElementById('tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.tab');
     if (!btn) return;
-    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === btn));
+    document.querySelectorAll('.tab').forEach((t) => {
+      const active = t === btn;
+      t.classList.toggle('active', active);
+      if (active) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
+    });
+    const hero = document.getElementById('hero');
+    if (hero) hero.hidden = btn.dataset.tab !== 'turnier';
     for (const id of ['turnier', 'tabelle', 'verlauf', 'multiuser']) {
       document.getElementById('tab-' + id).hidden = id !== btn.dataset.tab;
     }
