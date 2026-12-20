@@ -1,0 +1,14 @@
+{
+  "name": "pingpongtournament",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Statische Tischtennis-Turnier-App mit Node- und Playwright-Tests",
+  "scripts": {
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node test/run-unit.js",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

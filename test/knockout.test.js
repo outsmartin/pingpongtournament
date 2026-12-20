@@ -162,7 +162,20 @@ function testDoubleEliminationBracket() {
   assert.ok(bracket.losers, 'Verlierer-Bracket vorhanden');
   assert.ok(bracket.grandFinal, 'Grand Final vorhanden');
   assert.strictEqual(bracket.winners.totalRounds, 3);
-  assert.strictEqual(bracket.losers.totalRounds, 5);
+  assert.strictEqual(bracket.losers.totalRounds, 3);
+}
+
+function testDoubleEliminationLosersBracket() {
+  const losers = [
+    Object.assign(makePlayers(1)[0], { eliminationRound: 1 }),
+    Object.assign(makePlayers(2)[1], { eliminationRound: 1 }),
+    Object.assign(makePlayers(3)[2], { eliminationRound: 2 }),
+  ];
+  const bracket = Knockout.createDoubleEliminationLosersBracket(losers);
+  assert.strictEqual(bracket.totalRounds, 2);
+  assert.strictEqual(bracket.bracketSize, 4);
+  assert.strictEqual(bracket.rounds[0][0].p1.id, 'p3', 'Später ausgeschiedene Spieler werden höher gesetzt');
+  assert.strictEqual(bracket.rounds[0][0].bye, true);
 }
 
 function testKnockoutStandings() {
@@ -204,6 +217,8 @@ function testFormatsRoundsForKnockout() {
   assert.strictEqual(Formats.roundsFor(Formats.SINGLE_ELIMINATION, 8), 3);
   assert.strictEqual(Formats.roundsFor(Formats.SINGLE_ELIMINATION, 5), 3);
   assert.strictEqual(Formats.roundsFor(Formats.SINGLE_ELIMINATION, 16), 4);
+  assert.strictEqual(Formats.roundsFor(Formats.DOUBLE_ELIMINATION, 8), 7);
+  assert.strictEqual(Formats.roundsFor(Formats.DOUBLE_ELIMINATION, 2), 2);
   assert.strictEqual(Formats.roundsFor(Formats.SINGLE_MATCH, 2), 1);
 }
 
@@ -216,6 +231,7 @@ const tests = [
   testConsolationBracket,
   testConsolationBracketOdd,
   testDoubleEliminationBracket,
+  testDoubleEliminationLosersBracket,
   testKnockoutStandings,
   testDoubleEliminationStandings,
   testFormatsRoundsForKnockout,
