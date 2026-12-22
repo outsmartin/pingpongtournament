@@ -140,6 +140,8 @@ npm run test:e2e
 
 Pro Format werden ein Start-Screenshot und ein Screenshot der Endtabelle unter `test-results/**/screenshots/` gespeichert; drei weitere Screenshots dokumentieren die neue Desktop- und Mobile-Gestaltung. Insgesamt entstehen 29 Screenshots. Der Workflow `.github/workflows/playwright.yml` führt Unit- und E2E-Tests bei Pushes, Pull Requests und manueller Auslösung aus. Screenshots und Testergebnisse werden auch bei Fehlern als GitHub-Artefakt `turnier-screenshots-*` für 14 Tage hochgeladen. Der lokale Testserver bindet ausschließlich an `127.0.0.1`.
 
+Für Pull Requests aus demselben Repository veröffentlicht `.github/workflows/pr-screenshots.yml` nach jedem Testlauf die drei repräsentativen Layout-Screenshots direkt in einem PR-Kommentar. Ein markierter Kommentar wird bei jedem Lauf aktualisiert statt neu erstellt. Die Bilder liegen unter `docs/pr-screenshots/pr-<nummer>/` auf dem separaten Branch `vibe/pr-screenshots-<nummer>`; der Head-Branch des Pull Requests bleibt unverändert. Derselbe Workflow kann unter **Actions → PR-Screenshots veröffentlichen** manuell mit PR-Nummer und Run-ID gestartet werden.
+
 ## Projektstruktur
 
 ```
