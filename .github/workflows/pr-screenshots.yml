@@ -1,0 +1,136 @@
+name: PR-Screenshots veröffentlichen
+
+on:
+  workflow_run:
+    workflows: ["Turnier-Tests mit Playwright"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Nummer des Pull Requests
+        required: true
+        type: string
+      run_id:
+        description: ID des Playwright-Workflow-Runs
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: pr-screenshots-${{ inputs.pr_number || github.event.workflow_run.pull_requests[0].number }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    env:
+      PR_NUMBER: ${{ inputs.pr_number || github.event.workflow_run.pull_requests[0].number }}
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+      REPOSITORY: ${{ github.repository }}
+      BRANCH: vibe/pr-screenshots-${{ inputs.pr_number || github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Screenshots aus dem Testlauf herunterladen
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: test-results
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Screenshot-Branch vorbereiten und Bilder auswählen
+        id: images
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$BRANCH"
+            git checkout -B "$BRANCH" FETCH_HEAD
+          else
+            git checkout -B "$BRANCH" origin/main
+          fi
+          target="docs/pr-screenshots/pr-${PR_NUMBER}"
+          mkdir -p "$target"
+          count=0
+          list=""
+          for image in setup-kompakt aktive-ansicht mobile-setup; do
+            source=$(find test-results -type f -path "*/screenshots/${image}.png" -print -quit 2>/dev/null)
+            if [ -n "$source" ]; then
+              cp "$source" "$target/${image}.png"
+              count=$((count + 1))
+              if [ -n "$list" ]; then list="${list},"; fi
+              list="${list}${image}"
+            fi
+          done
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+      - name: Aktualisierte Screenshots veröffentlichen
+        id: publish
+        if: steps.images.outputs.count != '0'
+        run: |
+          set -e
+          git add -- "docs/pr-screenshots/pr-${PR_NUMBER}"
+          if git diff --cached --quiet; then
+            echo "Screenshots sind bereits aktuell."
+            exit 0
+          fi
+          git commit -m "Update screenshots for PR #${PR_NUMBER} [skip ci]"
+          git push origin "$BRANCH"
+
+      - name: PR-Kommentar erstellen oder aktualisieren
+        if: always() && steps.publish.outcome != 'failure'
+        uses: actions/github-script@v7
+        env:
+          IMAGE_LIST: ${{ steps.images.outputs.list }}
+        with:
+          script: |
+            const prNumber = Number(process.env.PR_NUMBER);
+            const owner = process.env.REPOSITORY.split('/')[0];
+            const repo = process.env.REPOSITORY.split('/')[1];
+            const marker = '<!-- pr-screenshots -->';
+            const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.REPOSITORY}/actions/runs/${process.env.RUN_ID}`;
+            const rawBase = `https://raw.githubusercontent.com/${process.env.REPOSITORY}/refs/heads/${process.env.BRANCH}/docs/pr-screenshots/pr-${prNumber}`;
+            const labels = {
+              'setup-kompakt': 'Setup – kompakt und übersichtlich',
+              'aktive-ansicht': 'Aktive Turnieransicht',
+              'mobile-setup': 'Mobile Ansicht'
+            };
+            const images = (process.env.IMAGE_LIST || '').split(',').filter(Boolean);
+            const lines = [marker, '## Screenshots der Änderungen', ''];
+            if (images.length > 0) {
+              lines.push(`Aktualisiert aus [CI-Lauf ${process.env.RUN_ID}](${runUrl}).`, '');
+              for (const image of images) {
+                const label = labels[image] || image;
+                lines.push(`### ${label}`, `![${label}](${rawBase}/${image}.png)`, '');
+              }
+            } else {
+              lines.push(`Der [CI-Lauf ${process.env.RUN_ID}](${runUrl}) hat keine verwertbaren Screenshots erzeugt.`);
+            }
+            const body = lines.join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: prNumber,
+              per_page: 100
+            });
+            const existing = comments.find((comment) => comment.body && comment.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
+            }

@@ -20,6 +20,11 @@ assert.match(html, /id="impressum"/);
 assert.match(html, /<h2 id="imprintTitle">Impressum<\/h2>/);
 assert.match(html, /<strong>Betreiber:<\/strong> Martin Schneider/);
 assert.match(html, /<a href="mailto:Ping@outsmartin\.de">Ping@outsmartin\.de<\/a>/);
+assert.strictEqual(Array.from(html.matchAll(/data-tab="/g)).length, 3);
+assert.match(html, /data-bs-target="#multiuserModal"/);
+assert.match(html, /id="multiuserModal"/);
+assert.match(html, /class="legal-footer no-print"/);
+assert.doesNotMatch(html, /hero-score|privacy-card|tab-index|headerActions/);
 
 const resources = Array.from(html.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1]);
 for (const resource of resources) {

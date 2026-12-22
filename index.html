@@ -12,7 +12,6 @@
 <body>
   <a class="visually-hidden-focusable btn btn-primary m-2" href="#mainContent">Zum Inhalt springen</a>
   <header class="topbar no-print">
-    <div class="topbar-court" aria-hidden="true"></div>
     <div class="container-xxl">
       <div class="header-main d-flex flex-wrap align-items-center gap-3">
         <div class="brand d-flex align-items-center gap-3 me-lg-3">
@@ -24,42 +23,36 @@
             </svg>
           </div>
           <div class="brand-copy">
-            <span class="brand-kicker">Dein Club. Dein Turnier.</span>
             <div class="brand-title-row d-flex flex-wrap align-items-center gap-2">
               <h1>Tischtennis-Turnier</h1>
-              <span id="formatBadge" class="subtitle badge rounded-pill">12 Turnierformate</span>
+              <span id="formatBadge" class="subtitle badge rounded-pill" hidden></span>
             </div>
-            <p class="brand-tagline">Punkt. Satz. <strong>Sieg.</strong></p>
           </div>
         </div>
         <div class="header-status d-flex flex-wrap align-items-center gap-2">
-          <span class="privacy-chip">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.9 8.1 7 10 4.1-1.9 7-5.4 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg>
-            Lokal &amp; privat
-          </span>
-          <div id="tournamentMeta" class="meta" aria-live="polite"></div>
+          <div id="tournamentMeta" class="meta" aria-live="polite" hidden></div>
           <span id="multiuserStatus" class="connection-status badge rounded-pill" hidden></span>
         </div>
-        <button class="btn menu-toggle d-lg-none ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#headerActions" aria-expanded="false" aria-controls="headerActions">
-          Aktionen <span aria-hidden="true">+</span>
-        </button>
-      </div>
-      <div class="navigation-shell d-lg-flex align-items-lg-center justify-content-lg-between gap-3">
-        <nav class="tabs nav nav-pills flex-nowrap overflow-auto" id="tabs" aria-label="Turnierbereiche">
-          <button type="button" data-tab="turnier" class="tab nav-link active" aria-current="page"><span class="tab-index" aria-hidden="true">01</span>Turnier</button>
-          <button type="button" data-tab="tabelle" class="tab nav-link"><span class="tab-index" aria-hidden="true">02</span>Tabelle</button>
-          <button type="button" data-tab="verlauf" class="tab nav-link"><span class="tab-index" aria-hidden="true">03</span>Verlauf</button>
-          <button type="button" data-tab="multiuser" class="tab nav-link"><span class="tab-index" aria-hidden="true">04</span>Multiuser</button>
-          <a class="nav-link legal-link" href="#datenschutz"><span class="tab-index" aria-hidden="true">05</span>Datenschutz</a>
-          <a class="nav-link legal-link" href="#impressum"><span class="tab-index" aria-hidden="true">06</span>Impressum</a>
-        </nav>
-        <div id="headerActions" class="collapse d-lg-flex actions justify-content-lg-end gap-2">
-          <button type="button" id="btnExport" class="btn btn-header" title="Turnier als JSON sichern">Export</button>
-          <button type="button" id="btnImport" class="btn btn-header" title="Turnier aus JSON laden">Import</button>
-          <button type="button" id="btnCsv" class="btn btn-header" title="Tabelle als CSV exportieren">CSV</button>
-          <button type="button" id="btnPrint" class="btn btn-header" title="Aktuelle Ansicht drucken">Drucken</button>
+        <div class="header-tools d-flex align-items-center gap-2 ms-auto">
+          <button type="button" class="btn btn-header" data-bs-toggle="modal" data-bs-target="#multiuserModal">Teilen</button>
+          <div class="dropdown">
+            <button type="button" class="btn btn-header dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Aktionen</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><button type="button" id="btnExport" class="dropdown-item" title="Turnier als JSON sichern">JSON exportieren</button></li>
+              <li><button type="button" id="btnImport" class="dropdown-item" title="Turnier aus JSON laden">JSON importieren</button></li>
+              <li><button type="button" id="btnCsv" class="dropdown-item" title="Tabelle als CSV exportieren">CSV exportieren</button></li>
+              <li><button type="button" id="btnPrint" class="dropdown-item" title="Aktuelle Ansicht drucken">Drucken</button></li>
+            </ul>
+          </div>
           <button type="button" id="btnReset" class="btn btn-header btn-header-danger" title="Turnier zurücksetzen">Neu</button>
         </div>
+      </div>
+      <div class="navigation-shell">
+        <nav class="tabs nav nav-pills flex-nowrap overflow-auto" id="tabs" aria-label="Turnierbereiche">
+          <button type="button" data-tab="turnier" class="tab nav-link active" aria-current="page">Turnier</button>
+          <button type="button" data-tab="tabelle" class="tab nav-link">Tabelle</button>
+          <button type="button" data-tab="verlauf" class="tab nav-link">Verlauf</button>
+        </nav>
       </div>
     </div>
   </header>
@@ -67,75 +60,39 @@
   <main id="mainContent" class="container-xxl py-4 py-md-5" tabindex="-1">
     <section id="hero" class="hero no-print" aria-labelledby="heroTitle">
       <div class="hero-copy">
-        <span class="eyebrow">Bereit für den nächsten Ballwechsel?</span>
-        <h2 id="heroTitle">Auf geht’s <em>an die Platte!</em></h2>
-        <p>Turnier planen, Ergebnisse eintragen und den Verein jubeln lassen – direkt in deinem Browser.</p>
-      </div>
-      <div class="hero-score" aria-hidden="true">
-        <span class="hero-score-label">Dein Match</span>
-        <div class="hero-score-value"><strong>3</strong><span>:</span><strong>2</strong></div>
-        <span class="hero-score-caption">Punkt. Satz. Sieg.</span>
-        <i class="hero-ball"></i>
+        <h2 id="heroTitle">Turnier anlegen. <em>Einfach losspielen.</em></h2>
+        <p>Namen eintragen, Format wählen und starten – lokal und ohne Tracking.</p>
       </div>
     </section>
 
     <section id="tab-turnier" class="tab-panel" aria-label="Turnier"></section>
     <section id="tab-tabelle" class="tab-panel" aria-label="Tabelle" hidden></section>
     <section id="tab-verlauf" class="tab-panel" aria-label="Verlauf" hidden></section>
-    <section id="tab-multiuser" class="tab-panel" aria-label="Multiuser" hidden></section>
   </main>
 
-  <footer class="privacy-section no-print">
+  <footer class="legal-footer no-print">
     <div class="container-xxl">
-      <section id="datenschutz" class="privacy-card" aria-labelledby="privacyTitle">
-        <div class="privacy-heading">
-          <div class="privacy-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3 5 6v5c0 4.6 2.9 8.1 7 10 4.1-1.9 7-5.4 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg>
-          </div>
-          <div>
-            <span class="eyebrow">Datenschutz</span>
-            <h2 id="privacyTitle">Dein Turnier. Deine Daten.</h2>
-            <p>Alles läuft lokal in deinem Browser. <strong>Kein Tracking, keine Analyse-Tools und kein Server für deine Turnierdaten.</strong></p>
-          </div>
+      <details id="datenschutz" class="legal-details">
+        <summary>
+          <span class="legal-summary-title"><strong>Datenschutz</strong><small>Dein Turnier. Deine Daten.</small></span>
+          <span class="legal-summary-meta">Lokal · kein Tracking</span>
+        </summary>
+        <div class="legal-details-content">
+          <p>Alles läuft lokal in deinem Browser. <strong>Kein Tracking, keine Analyse-Tools und kein Server für deine Turnierdaten.</strong></p>
+          <ul>
+            <li><strong>Nur auf deinem Gerät:</strong> Spieler, Ergebnisse und Einstellungen bleiben im <code>localStorage</code>. Ohne aktives Multiuser werden keine Turnierdaten übertragen.</li>
+            <li><strong>Multiuser:</strong> Nur nach ausdrücklichem Start werden Daten per <strong>WebRTC</strong> direkt an gekoppelte Geräte gesendet. Ein optionaler TURN-Server kann Verbindungsdaten weiterleiten.</li>
+            <li><strong>Kamera und Online-Bereitstellung:</strong> Die <strong>Kamera</strong> wird nur zum QR-Scannen nach deiner Erlaubnis verwendet. Beim Website-Aufruf überträgt der Browser technisch bedingt die IP-Adresse an den Webhoster.</li>
+          </ul>
+          <p class="legal-control">Sichere dein Turnier als JSON-Datei. „Neu“ löscht die lokal gespeicherten Turnierdaten.</p>
         </div>
-        <div class="privacy-grid">
-          <article class="privacy-item">
-            <span class="privacy-number" aria-hidden="true">01</span>
-            <h3>Nur auf deinem Gerät</h3>
-            <p>Spieler, Ergebnisse und Einstellungen werden nur im lokalen Speicher deines Browsers (<code>localStorage</code>) gespeichert. Ohne aktiviertes Multiuser werden keine Turnierdaten übertragen.</p>
-          </article>
-          <article class="privacy-item">
-            <span class="privacy-number" aria-hidden="true">02</span>
-            <h3>Kein Tracking</h3>
-            <p>Keine Cookies, keine Werbe- oder Analysedienste, keine Tracker und keine externen Schriften. Alle benötigten Bibliotheken werden zusammen mit der App geladen.</p>
-          </article>
-          <article class="privacy-item">
-            <span class="privacy-number" aria-hidden="true">03</span>
-            <h3>Du behältst die Kontrolle</h3>
-            <p>Sichere dein Turnier jederzeit als JSON-Datei. „Neu“ löscht die lokal gespeicherten Turnierdaten; du kannst zusätzlich die Website-Daten in deinem Browser löschen.</p>
-          </article>
-        </div>
-        <details class="privacy-details">
-          <summary>Was gilt bei Multiuser, Kamera und Online-Bereitstellung?</summary>
-          <div class="privacy-details-content">
-            <p><strong>Multiuser:</strong> Nur wenn du die Funktion ausdrücklich startest, werden Turnierdaten per WebRTC direkt an die von dir gekoppelten Geräte übertragen. Ein zentraler Turnier-Server oder Account ist nicht erforderlich. Falls du optional einen eigenen TURN-Server konfigurierst, kann dieser Verbindungsdaten weiterleiten.</p>
-            <p><strong>Kamera:</strong> Der Kamera-Zugriff erfolgt ausschließlich zum Scannen eines QR-Codes und nur nach deiner ausdrücklichen Browser-Erlaubnis.</p>
-            <p><strong>Online-Bereitstellung:</strong> Beim Aufruf einer Website überträgt dein Browser technisch bedingt Verbindungsdaten wie die IP-Adresse an den jeweiligen Webhoster. Für die Turnierfunktion selbst ist kein Anwendungsserver nötig; du kannst die App auch lokal öffnen.</p>
-          </div>
-        </details>
-      </section>
-      <section id="impressum" class="imprint-card" aria-labelledby="imprintTitle">
-        <div>
-          <span class="eyebrow">Rechtliches</span>
-          <h2 id="imprintTitle">Impressum</h2>
-        </div>
-        <div class="imprint-contact">
-          <p><strong>Betreiber:</strong> Martin Schneider</p>
-          <p><strong>E-Mail:</strong> <a href="mailto:Ping@outsmartin.de">Ping@outsmartin.de</a></p>
-        </div>
+      </details>
+      <section id="impressum" class="imprint-line" aria-labelledby="imprintTitle">
+        <h2 id="imprintTitle">Impressum</h2>
+        <p><strong>Betreiber:</strong> Martin Schneider</p>
+        <a href="mailto:Ping@outsmartin.de">Ping@outsmartin.de</a>
       </section>
       <div class="footer-base">
-        <span><span aria-hidden="true">🏓</span> Mit Leidenschaft für den Vereinssport</span>
         <nav class="footer-links" aria-label="Rechtliches">
           <a href="#datenschutz">Datenschutz</a>
           <a href="#impressum">Impressum</a>
@@ -147,6 +104,20 @@
 
   <div id="toast" class="app-toast no-print" role="status" aria-live="polite" hidden></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+  <div class="modal fade no-print" id="multiuserModal" tabindex="-1" aria-labelledby="multiuserModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="multiuserModalTitle">Teilen / Multiuser</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <section id="tab-multiuser" class="tab-panel" aria-label="Multiuser"></section>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div class="modal fade no-print" id="qrScannerModal" tabindex="-1" aria-labelledby="qrScannerTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

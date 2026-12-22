@@ -30,9 +30,9 @@ Eine eigenständige Turniersoftware für Tischtennis mit **12 Turnierformaten** 
 - **Spielernachmeldung** während des laufenden Turniers (Start mit 0 Punkten ab nächster Runde)
 - **Multiuser ohne Server**: Ein Host erfasst zentral, mehrere Zuschauer empfangen den Stand direkt per WebRTC und sehen eine mobil optimierte read-only-Ansicht
 - **QR-Kopplung**: Offer- und Antwort-Code werden als QR-Codes angezeigt und mit der Handykamera gescannt; Textcodes bleiben als Fallback erhalten
-- **Sportliches Vereinsdesign**: responsive Navigation, Karten, Formulare und Tabellen mit Tischtennis-Motiven für Smartphone, Tablet und Desktop
-- **Gut lesbare Typografie**: 17 px Basis auf dem Handy, 18 px ab Tablet, kräftige Kontraste und große Touch-Flächen
-- **Datenschutz auf einen Blick**: verständliche Hinweise zu lokaler Speicherung, fehlendem Tracking und optionaler Direktverbindung direkt in der Oberfläche
+- **Reduzierte, responsive Oberfläche**: drei Tabs, kompakter Header, einklappbare Optionen und Dialoge für Smartphone, Tablet und Desktop
+- **Gut lesbare Typografie**: 17 px Basis auf allen Bildschirmgrößen, kräftige Kontraste und große Touch-Flächen
+- **Datenschutz kompakt**: aufklappbare Hinweise zu lokaler Speicherung, fehlendem Tracking und optionaler Direktverbindung sowie einzeiliges Impressum
 - **Export/Import** des Turniers als JSON, Tabelle als CSV, Druckansicht
 - Turnierdaten werden im Offline-/Host-Modus automatisch im Browser (`localStorage`) gespeichert
 
@@ -50,9 +50,9 @@ Je nach Browser muss WebRTC über `localhost` oder HTTPS verfügbar sein. Das be
 
 ## Darstellung für Mobile und Tablet
 
-Die Oberfläche nutzt Bootstrap-Container, Grid, Navigation, Formulare und responsive Tabellen. Unterhalb des `lg`-Breakpoints lassen sich die Header-Aktionen über **Aktionen** ein- und ausblenden. Breite Tabellen werden horizontal scrollbar, statt Schrift und Ergebnisse zusammenzudrücken.
+Die Oberfläche nutzt Bootstrap-Container, Grid, Navigation, Formulare und responsive Tabellen. Oben stehen **Teilen**, **Aktionen** und **Neu** als drei kompakte Werkzeuge bereit; JSON, CSV und Drucken sind im Aktionen-Menü gebündelt. Breite Tabellen werden horizontal scrollbar, statt Schrift und Ergebnisse zusammenzudrücken.
 
-Die eigene Gestaltung in `css/styles.css` verwendet 17 px Basis auf dem Handy und 18 px ab 768 px, dunkle Sekundärtexte, größere Überschriften sowie mindestens 44 px hohe Buttons und Formularfelder. Bootstrap und seine MIT-Lizenz liegen unter `vendor/bootstrap/`.
+Die eigene Gestaltung in `css/styles.css` verwendet 17 px Basis auf allen Bildschirmgrößen, dunkle Sekundärtexte und mindestens 44 px hohe Buttons und Formularfelder. Bootstrap und seine MIT-Lizenz liegen unter `vendor/bootstrap/`.
 
 ## Datenschutz
 
@@ -64,9 +64,9 @@ Die optionale Multiuser-Funktion überträgt Daten nur nach ausdrücklichem Star
 
 Der Host bleibt die alleinige Instanz für Änderungen. Zuschauer können Runde, Tabelle und Verlauf live ansehen, aber keine Ergebnisse eintragen, Runden abschließen oder Spieler hinzufügen.
 
-1. Am Erfassungsgerät ein Turnier starten und den Tab **Multiuser** öffnen.
+1. Am Erfassungsgerät ein Turnier starten und oben **Teilen** öffnen.
 2. **Turnier teilen (Host)** und danach **Handy per QR koppeln** wählen. Der Host zeigt den Offer-QR an.
-3. Auf dem Handy **Multiuser → Als Zuschauer verbinden → QR-Code scannen** wählen und den Offer-QR vom Host scannen.
+3. Auf dem Handy **Teilen → Als Zuschauer verbinden → QR-Code scannen** wählen und den Offer-QR vom Host scannen.
 4. Das Handy erstellt und zeigt einen **Antwort-QR**.
 5. Am Host **Antwort-QR scannen** wählen und den Code vom Handy scannen. Danach steht die Direktverbindung; neue Ergebnisse erscheinen automatisch auf dem Handy.
 6. Für jedes weitere Handy wird ein eigener Offer-/Antwort-QR-Durchlauf benötigt.
@@ -136,9 +136,11 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`npm test` führt beide Testarten aus. Die 13 Playwright-Szenarien spielen alle 12 Formate über die echte Oberfläche bis zum Endstand. Die Leiter wird mit einer Herausforderung, Auf-/Abstieg und Tabellenprüfung getestet, da sie kein festes Turnierende hat. Ein zusätzliches Szenario deckt Finale und Reset-Match im Doppel-K.o. ab.
+`npm test` führt beide Testarten aus. Die 16 Playwright-Szenarien umfassen 13 Turnier- und drei Layout-Tests. Die Turnier-Tests spielen alle 12 Formate über die echte Oberfläche bis zum Endstand. Die Leiter wird mit einer Herausforderung, Auf-/Abstieg und Tabellenprüfung getestet, da sie kein festes Turnierende hat. Ein zusätzliches Szenario deckt Finale und Reset-Match im Doppel-K.o. ab. Die Layout-Tests prüfen Setup, Aufklappbereiche, Aktionen-Menü, Multiuser-Dialog, mobile Werkzeuge und Footer.
 
-Pro Format werden ein Start-Screenshot und ein Screenshot der Endtabelle unter `test-results/**/screenshots/` gespeichert. Der Workflow `.github/workflows/playwright.yml` führt Unit- und E2E-Tests bei Pushes, Pull Requests und manueller Auslösung aus. Screenshots und Testergebnisse werden auch bei Fehlern als GitHub-Artefakt `turnier-screenshots-*` für 14 Tage hochgeladen. Der lokale Testserver bindet ausschließlich an `127.0.0.1`.
+Pro Format werden ein Start-Screenshot und ein Screenshot der Endtabelle unter `test-results/**/screenshots/` gespeichert; drei weitere Screenshots dokumentieren die neue Desktop- und Mobile-Gestaltung. Insgesamt entstehen 29 Screenshots. Der Workflow `.github/workflows/playwright.yml` führt Unit- und E2E-Tests bei Pushes, Pull Requests und manueller Auslösung aus. Screenshots und Testergebnisse werden auch bei Fehlern als GitHub-Artefakt `turnier-screenshots-*` für 14 Tage hochgeladen. Der lokale Testserver bindet ausschließlich an `127.0.0.1`.
+
+Für Pull Requests aus demselben Repository veröffentlicht `.github/workflows/pr-screenshots.yml` nach jedem Testlauf die drei repräsentativen Layout-Screenshots direkt in einem PR-Kommentar. Ein markierter Kommentar wird bei jedem Lauf aktualisiert statt neu erstellt. Die Bilder liegen unter `docs/pr-screenshots/pr-<nummer>/` auf dem separaten Branch `vibe/pr-screenshots-<nummer>`; der Head-Branch des Pull Requests bleibt unverändert. Derselbe Workflow kann unter **Actions → PR-Screenshots veröffentlichen** manuell mit PR-Nummer und Run-ID gestartet werden.
 
 ## Projektstruktur
 
