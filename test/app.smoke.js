@@ -73,7 +73,10 @@ global.Doubles = require('../js/doubles.js');
 global.QrView = require('../js/qr-view.js');
 require('../js/app.js');
 
-assert.strictEqual(global.document.getElementById('formatBadge').textContent, '12 Turnierformate');
+assert.strictEqual(global.document.getElementById('formatBadge').hidden, true);
+assert.strictEqual(global.document.getElementById('formatBadge').textContent, '');
+assert.strictEqual(global.document.getElementById('hero').hidden, false);
+assert.ok(global.document.getElementById('tab-turnier').innerHTML.includes('setupAdvanced'));
 
 function click(id) {
   docHandlers.click({ target: makeEl(id) });
@@ -110,7 +113,9 @@ function runEvenTournament() {
   let s = storedState();
   assert.strictEqual(s.started, true);
   assert.strictEqual(s.format, 'berliner');
+  assert.strictEqual(global.document.getElementById('formatBadge').hidden, false);
   assert.strictEqual(global.document.getElementById('formatBadge').textContent, 'Berliner System');
+  assert.strictEqual(global.document.getElementById('hero').hidden, true);
   assert.strictEqual(s.currentRound, 1);
   assert.strictEqual(s.matches.length, 2, '4 Spieler -> 2 Paarungen in Runde 1');
   assert.ok(s.matches.every((m) => m.p2 !== null), 'Gerades Feld ohne Freilos');
@@ -188,7 +193,9 @@ function runAddPlayerMidTournament() {
 
 function runFormatHelper() {
   click('btnReset');
-  assert.strictEqual(global.document.getElementById('formatBadge').textContent, '12 Turnierformate');
+  assert.strictEqual(global.document.getElementById('formatBadge').hidden, true);
+  assert.strictEqual(global.document.getElementById('formatBadge').textContent, '');
+  assert.strictEqual(global.document.getElementById('hero').hidden, false);
   global.document.getElementById('helperPlayers').value = '4';
   global.document.getElementById('helperMinutes').value = '60';
   global.document.getElementById('helperTables').value = '1';

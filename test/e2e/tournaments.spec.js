@@ -34,10 +34,15 @@ async function startTournament(page, format) {
   await page.goto('/');
   await page.locator('#tName').fill('Playwright – ' + format.label);
   await page.locator('#tFormat').selectOption(format.id);
-  if (format.rounds) await page.locator('#tRounds').fill(format.rounds);
+  if (format.rounds) {
+    await page.locator('#setupAdvanced > summary').click();
+    await page.locator('#tRounds').fill(format.rounds);
+  }
   await page.locator('#tPlayers').fill(format.players);
   await page.locator('#btnStart').click();
+  await expect(page.locator('#formatBadge')).toBeVisible();
   await expect(page.locator('#formatBadge')).toHaveText(format.label);
+  await expect(page.locator('#hero')).toBeHidden();
   await expect(page.locator('#tab-turnier')).toBeVisible();
 }
 

@@ -997,6 +997,7 @@
   function render() {
     renderFormatBadge();
     renderMeta();
+    renderHero();
     renderTurnier();
     renderTabelle();
     renderVerlauf();
@@ -1006,19 +1007,31 @@
 
   function renderFormatBadge() {
     const el = document.getElementById('formatBadge');
-    if (el) el.textContent = state.started ? Formats.label(state.format) : Formats.ALL_FORMATS.length + ' Turnierformate';
+    if (!el) return;
+    el.hidden = !state.started;
+    el.textContent = state.started ? Formats.label(state.format) : '';
+  }
+
+  function renderHero() {
+    const hero = document.getElementById('hero');
+    const turnierTab = document.getElementById('tab-turnier');
+    if (hero) hero.hidden = state.started || isReadOnly() || Boolean(turnierTab && turnierTab.hidden);
   }
 
   function renderMeta() {
     const el = document.getElementById('tournamentMeta');
+    if (!el) return;
     if (isReadOnly() && !guestHasState) {
+      el.hidden = false;
       el.textContent = 'Zuschauer · warte auf Turnierdaten';
       return;
     }
     if (!state.started) {
-      el.textContent = 'Kein Turnier gestartet';
+      el.hidden = true;
+      el.textContent = '';
       return;
     }
+    el.hidden = false;
     const name = state.name ? state.name + ' · ' : '';
     let status;
     if (state.finished) {
@@ -1143,7 +1156,7 @@
       const st = standings();
       const champion = st[0] ? esc((st[0].player || st[0].team || {}).name || '') : '';
       html +=
-        '<div class="card winner-banner"><h2>🏆 Turnier beendet</h2>' +
+        '<div class="card winner-banner"><h2>Turnier beendet</h2>' +
         '<p class="hint">Turniersieger: <strong>' + champion + '</strong> — die Endtabelle findest du im Tab „Tabelle“.</p></div>';
     } else {
       const done = roundMatches(state.currentRound).filter((x) => isMatchComplete(x.m) && !x.m.pending).length;
@@ -1153,7 +1166,7 @@
       const closeControl = isReadOnly()
         ? '<span class="read-only-badge badge rounded-pill">Nur ansehen</span>'
         : '<button id="btnCloseRound" class="btn btn-primary"' + (complete ? '' : ' disabled') + '>' +
-          (isLast ? 'Runde abschließen & Turnier beenden' : 'Runde abschließen & nächste auslosen') +
+          (isLast ? 'Turnier beenden' : 'Runde abschließen') +
           '</button>';
       const hint = isReadOnly()
         ? 'Die Ergebnisse werden vom Host live übertragen.'
@@ -1167,25 +1180,20 @@
         closeControl + '</div>' +
         '<div class="table-scroll table-responsive"><table class="table table-hover align-middle"><thead><tr><th></th><th>Spieler 1</th><th></th><th>Spieler 2</th><th>Ergebnis</th></tr></thead>' +
         '<tbody>' + matchTableRows(state.currentRound, !isReadOnly()) + '</tbody></table></div>' +
-        '<p class="hint" style="margin-top:12px">' + hint + '</p>' +
+        '<details class="score-help"><summary>Hinweise</summary><p class="hint">' + hint + '</p></details>' +
         '</div>';
     }
 
     if (!state.finished && !isReadOnly() && Formats.supportsLateJoin(state.format)) {
       html +=
-        '<div class="card"><h2>Spieler nachmelden</h2>' +
+        '<details class="card late-join-card"><summary>Spieler nachmelden</summary><div class="late-join-content">' +
         '<p class="hint">Neue Spieler starten mit 0 Punkten und spielen ab der nächsten Runde mit.</p>' +
         '<div class="add-player row g-2 align-items-end">' +
         '<div class="col-12 col-sm-8 col-md-6 col-lg-4"><label class="form-label" for="addName">Name</label>' +
         '<input type="text" class="form-control" id="addName" placeholder="Vor- und Nachname"></div>' +
-        '<div class="col-12 col-sm-4 col-md-auto"><button id="btnAddPlayer" class="btn btn-primary w-100">Hinzufügen</button></div></div></div>';
+        '<div class="col-12 col-sm-4 col-md-auto"><button id="btnAddPlayer" class="btn btn-outline-primary w-100">Hinzufügen</button></div></div></div></details>';
     }
 
-    if (state.groups && state.groups.groups && state.groups.groups.length > 0) {
-      html += renderGroupTables();
-    }
-
-    html += '<div class="card standings-card"><span class="card-kicker">Live-Wertung</span><h2>Aktuelle Tabelle</h2>' + standingsTable(standings()) + '</div>';
     el.innerHTML = html;
   }
 
@@ -1201,22 +1209,6 @@
       reset: 'Reset-Match',
     };
     return labels[phase] || phase;
-  }
-
-  function renderGroupTables() {
-    if (!state.groups || !state.groups.groups) return '';
-    let html = '<div class="card"><h2>Gruppen</h2><div class="row g-3">';
-    for (const group of state.groups.groups) {
-      const groupStandings = globalThis.Groups.computeGroupStandings(group, state.matches);
-      html += '<div class="col-12 col-md-6 col-xl-4"><div class="card h-100"><h3>Gruppe ' + group.name + '</h3>';
-      html += '<div class="table-scroll table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr><th>Pl.</th><th>Name</th><th class="num">Pkt</th><th class="num">Sätze</th></tr></thead><tbody>';
-      for (const row of groupStandings) {
-        html += '<tr><td>' + row.rank + '</td><td>' + esc(row.player.name) + '</td><td class="num">' + row.matchPoints + '</td><td class="num">' + row.setsWon + ':' + row.setsLost + '</td></tr>';
-      }
-      html += '</tbody></table></div></div></div>';
-    }
-    html += '</div></div>';
-    return html;
   }
 
   function renderLadderTurnier(el) {
@@ -1259,15 +1251,17 @@
 
   function formatHelperHtml() {
     return (
-      '<div class="card format-helper-card"><span class="card-kicker">Format-Finder</span><h2>Welches Format passt?</h2>' +
-      '<p class="hint">Gib Spielerzahl und verfügbare Zeit an. Die Schätzung berücksichtigt Tische und Spieldauer: Reicht die Zeit für alle Paarungen, wird „Jeder gegen jeden“ empfohlen, sonst das Berliner System mit passender Rundenzahl.</p>' +
+      '<details class="card format-helper-card">' +
+      '<summary><span><span class="card-kicker">Format-Finder</span><strong>Welches Format passt?</strong></span></summary>' +
+      '<div class="helper-content">' +
+      '<p class="hint">Gib Spielerzahl und verfügbare Zeit an. Die Schätzung berücksichtigt Tische und Spieldauer.</p>' +
       '<div class="row g-3 align-items-end">' +
       '<div class="col-6 col-md-3"><label class="form-label" for="helperPlayers">Spieler</label><input type="number" class="form-control" id="helperPlayers" min="3" value="' + (state.players.length || 8) + '"></div>' +
       '<div class="col-6 col-md-3"><label class="form-label" for="helperMinutes">Zeit in Minuten</label><input type="number" class="form-control" id="helperMinutes" min="1" value="60"></div>' +
       '<div class="col-6 col-md-3"><label class="form-label" for="helperTables">Tische</label><input type="number" class="form-control" id="helperTables" min="1" value="1"></div>' +
       '<div class="col-6 col-md-3"><label class="form-label" for="helperMatchMinutes">Minuten pro Spiel</label><input type="number" class="form-control" id="helperMatchMinutes" min="1" value="15"></div>' +
       '<div class="col-12 col-md-auto"><button type="button" id="btnRecommend" class="btn btn-outline-primary w-100">Empfehlung berechnen</button></div>' +
-      '</div><div id="recommendation" class="mt-3" aria-live="polite"></div></div>'
+      '</div><div id="recommendation" class="mt-3" aria-live="polite"></div></div></details>'
     );
   }
 
@@ -1323,21 +1317,26 @@
       : esc((state.players || []).map((p) => p.name).join('\n'));
 
     return (
-      formatHelperHtml() +
-      '<div class="card setup-card"><span class="card-kicker">Dein nächstes Turnier</span><h2>Turnier anlegen</h2>' +
-      '<p class="hint">Namen eintragen, Format wählen und direkt die erste Runde auslosen.</p>' +
-      '<div class="form-grid row g-3 align-items-end">' +
+      '<div class="card setup-card"><span class="card-kicker">Turnier-Setup</span><h2>Turnier anlegen</h2>' +
+      '<div class="form-grid row g-3">' +
       '<div class="col-12"><label class="form-label" for="tName">Turniername</label><input type="text" class="form-control" id="tName" placeholder="z. B. Vereinsturnier Sommersaison" value="' + esc(state.name) + '"></div>' +
-      '<div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="tFormat">Format</label><select class="form-select" id="tFormat">' + formatOptions + '</select></div>' +
+      '<div class="col-12 col-md-6"><label class="form-label" for="tFormat">Format</label><select class="form-select" id="tFormat">' + formatOptions + '</select></div>' +
+      '</div>' +
+      '<div class="setup-players"><label class="form-label" for="tPlayers" id="tPlayersLabel">' + playerLabel + '</label>' +
+      '<textarea class="form-control" id="tPlayers" rows="6" placeholder="' + playerPlaceholder + '">' + playerValue + '</textarea>' +
+      '<p class="hint mb-0 mt-2" id="tPlayerHint">Ein Name pro Zeile. Weitere Optionen findest du bei den erweiterten Einstellungen.</p></div>' +
+      '<details id="setupAdvanced" class="setup-advanced">' +
+      '<summary>Erweiterte Einstellungen</summary>' +
+      '<div class="advanced-content">' +
+      '<div class="form-grid row g-3 align-items-end">' +
       '<div class="col-12 col-md-6 col-xl-4" id="tRoundsGroup"' + (needsRounds ? '' : ' hidden') + '><label class="form-label" for="tRounds">Runden</label><input type="number" class="form-control" id="tRounds" min="1" max="30" value="' + state.roundsTotal + '"></div>' +
       '<div id="formatOptionsContainer" class="contents">' + formatOptionsHtml(state.format) + '</div>' +
-      '<div class="col-12 col-md-auto"><button id="btnStart" class="btn btn-primary w-100">Turnier starten</button></div>' +
       '</div>' +
-      '<p id="tFormatDescription" class="hint mt-3">' + formatDescription(state.format) + '</p>' +
-      '<div class="mt-3"><label class="form-label" for="tPlayers" id="tPlayersLabel">' + playerLabel + '</label>' +
-      '<textarea class="form-control" id="tPlayers" rows="7" placeholder="' + playerPlaceholder + '">' + playerValue + '</textarea></div>' +
-      '<p class="hint mb-0 mt-2" id="tPlayerHint">Mindestens 3 Spieler. Die Rundenzahl ergibt sich je nach Format aus der Spielerzahl oder wird manuell festgelegt.</p>' +
-      '</div>'
+      '<p id="tFormatDescription" class="hint mb-0">' + formatDescription(state.format) + '</p>' +
+      '</div></details>' +
+      '<div class="setup-actions"><button id="btnStart" class="btn btn-primary">Turnier starten</button></div>' +
+      '</div>' +
+      formatHelperHtml()
     );
   }
 
@@ -1398,6 +1397,8 @@
     document.getElementById('tFormat').value = recommendation.dataset.format;
     document.getElementById('tRounds').value = recommendation.dataset.rounds;
     updateSetupFormatVisibility();
+    const advanced = document.getElementById('setupAdvanced');
+    if (advanced) advanced.open = true;
     toast('Empfehlung übernommen.');
   }
 
@@ -1544,18 +1545,18 @@
     const el = document.getElementById('tab-multiuser');
     if (!multiuserRole) {
       el.innerHTML =
-        '<div class="card"><h2>Multiuser · QR & serverlos</h2>' +
-        '<p class="hint">Verbinde das Erfassungsgerät direkt mit den Handys. Die Turnierdaten laufen per WebRTC von Gerät zu Gerät; ein Account oder Signaling-Server ist nicht nötig.</p>' +
+        '<div class="card"><h2>Turnier teilen</h2>' +
+        '<p class="hint">Verbinde Erfassungsgerät und Handys direkt per WebRTC – ohne Account oder Signaling-Server.</p>' +
         '<div class="role-actions">' +
         '<button id="btnHostMode" class="btn btn-primary">Turnier teilen (Host)</button>' +
         '<button id="btnGuestMode" class="btn btn-outline-primary">Als Zuschauer verbinden</button>' +
         '</div></div>' +
-        '<div class="card"><h2>So funktioniert die QR-Kopplung</h2>' +
+        '<details class="card multiuser-help"><summary>So funktioniert die QR-Kopplung</summary><div class="multiuser-help-content">' +
         '<ol class="steps"><li>Am Host ein Turnier starten, „Turnier teilen“ und danach „Handy per QR koppeln“ wählen.</li>' +
-        '<li>Auf dem Handy „Als Zuschauer verbinden“ und „QR-Code scannen“ wählen. Den Offer-QR vom Host scannen.</li>' +
-        '<li>Das Handy zeigt einen Antwort-QR. Am Host „Antwort-QR scannen“ wählen und diesen Code scannen.</li>' +
-        '<li>Sobald die Direktverbindung steht, erscheinen neue Ergebnisse automatisch auf dem Handy.</li></ol>' +
-        '<p class="hint">Für jedes Handy wird eine eigene Kopplung mit zwei QR-Codes erstellt. Kamera-Zugriff benötigt HTTPS oder localhost. Alternativ kannst du weiterhin Textcodes verwenden. Am besten funktioniert die Verbindung im selben WLAN; der Host muss eingeschaltet bleiben und diesen Tab geöffnet lassen.</p></div>';
+        '<li>Auf dem Handy „Als Zuschauer verbinden“ wählen und den Offer-QR vom Host scannen.</li>' +
+        '<li>Den Antwort-QR des Handys am Host scannen. Neue Ergebnisse erscheinen danach automatisch.</li></ol>' +
+        '<p class="hint">Für jedes Handy wird eine eigene Kopplung mit zwei QR-Codes erstellt. Kamera-Zugriff benötigt HTTPS oder localhost; alternativ funktionieren Textcodes. Am besten bleibt der Host im selben WLAN eingeschaltet und diesen Tab geöffnet.</p>' +
+        '</div></details>';
       return;
     }
     if (multiuserRole === 'host') {
@@ -2014,11 +2015,12 @@
       if (active) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
     });
-    const hero = document.getElementById('hero');
-    if (hero) hero.hidden = btn.dataset.tab !== 'turnier';
-    for (const id of ['turnier', 'tabelle', 'verlauf', 'multiuser']) {
-      document.getElementById('tab-' + id).hidden = id !== btn.dataset.tab;
+    const tab = btn.dataset.tab;
+    for (const id of ['turnier', 'tabelle', 'verlauf']) {
+      const panel = document.getElementById('tab-' + id);
+      if (panel) panel.hidden = id !== tab;
     }
+    renderHero();
   });
 
   document.addEventListener('click', (e) => {
